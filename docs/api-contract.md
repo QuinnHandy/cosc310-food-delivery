@@ -187,7 +187,9 @@ The stored cart contains **only** item IDs and quantities. Prices, availability,
 
 ### Order models
 
-`Order` / checkout response: `id: int`, `customer_id: int`, `restaurant_id: int`, `restaurant_name: str`, `delivery_address: str`, `items: list[OrderLine]`, `subtotal: float`, `delivery_fee: float`, `total: float`, `status: "placed"`, `created_at: datetime` (UTC).
+`Order` / checkout response: `id: int`, `customer_id: int`, `customer_name: str`, `customer_phone: str`, `restaurant_id: int`, `restaurant_name: str`, `delivery_address: str`, `items: list[OrderLine]`, `subtotal: float`, `delivery_fee: float`, `total: float`, `status` (`placed`, `accepted`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or `cancelled`), `status_history: list[StatusChange]`, `created_at: datetime` (UTC).
+
+Each `StatusChange` has `status`, `changed_at` (UTC) and `changed_by` (the user ID who made the change). A new order starts with one `placed` entry made by the customer; orders saved before status history existed return `[]`. `customer_name` and `customer_phone` are `""` on orders saved before they were recorded.
 
 Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `quantity: int`, and `line_total: float`. Prices and names are snapshots from **the time of checkout**, not live menu values.
 
@@ -426,6 +428,23 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 - **Response 200:** `list[Order]` placed at that restaurant, newest first (only those with the given status if `?status=` is sent), or `[]` if none.
 - **Errors:** 401 missing token, 403 customer, another restaurant's owner or deactivated account, 404 restaurant not found (admin only), 422 invalid ID or unknown status, 500 storage error.
 - **Rules:** An owner sees only their own restaurant's orders. A non-admin asking for an unknown restaurant gets 403, not 404, so owners cannot discover which IDs exist.
+
+#### What an order copies and what it only references
+
+An order is a record of what happened at checkout. Order endpoints return the stored order as it is: they never look up the current menu, restaurant or customer profile to build the response.
+
+| Field | Kind | Taken from, at checkout |
+|---|---|---|
+| `restaurant_name` | Snapshot | The restaurant's name |
+| `customer_name`, `customer_phone` | Snapshot | The customer's profile |
+| `delivery_address` | Snapshot | The customer's profile delivery address |
+| `items[].name`, `items[].unit_price` | Snapshot | The current menu item |
+| `items[].quantity` | Snapshot | The cart line |
+| `items[].line_total`, `subtotal`, `delivery_fee`, `total` | Snapshot | Calculated from the prices above |
+| `id`, `created_at`, `status`, `status_history` | The order's own data | Set by the server; only `status` and `status_history` change later |
+| `customer_id`, `restaurant_id`, `items[].menu_item_id` | Reference by ID | Kept for linking and permission checks only; never used to look up display data |
+
+Item descriptions are not stored because no page shows them. If a page needs one later, add it to `OrderLine` at checkout, the same way as `name`.
 
 ## Where rules are implemented
 
