@@ -6,18 +6,19 @@ import pytest
 
 from app.core.config import PROJECT_ROOT
 from app.repositories.order_repository import OrderNotFoundError, OrderRepository
-from app.repositories.restaurant_repository import RestaurantRepository
+from app.repositories.restaurant_repository import RestaurantNotFoundError, RestaurantRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.order import OrderDraft, OrderLine
+from app.schemas.order import OrderDraft, OrderLine, OrderStatus
 from app.services.customer_service import CustomerNotFoundError, CustomerService
 from app.services.order_service import OrderNotAllowedError, OrderService
+from app.services.restaurant_service import RestaurantService
 
 
-def make_draft(customer_id=4, unit_price=15.5, quantity=2) -> OrderDraft:
+def make_draft(customer_id=4, unit_price=15.5, quantity=2, restaurant_id=1) -> OrderDraft:
     line_total = round(unit_price * quantity, 2)
     return OrderDraft(
         customer_id=customer_id,
-        restaurant_id=1,
+        restaurant_id=restaurant_id,
         restaurant_name="Golden Dragon",
         items=[
             OrderLine(
@@ -42,7 +43,7 @@ def parts(tmp_path):
     restaurants = RestaurantRepository(tmp_path / "restaurants.json")
     users = UserRepository(tmp_path / "users.json", restaurants)
     orders = OrderRepository(tmp_path / "orders.json")
-    return OrderService(orders, CustomerService(users)), orders, users
+    return OrderService(orders, CustomerService(users), RestaurantService(restaurants)), orders, users
 
 
 def test_my_orders_are_newest_first(parts):
@@ -110,3 +111,48 @@ def test_get_order_with_an_unknown_id_raises_not_found(parts):
         service.get_order(users.get(4), 99)
     with pytest.raises(OrderNotFoundError):
         service.get_order(users.get(1), 99)
+
+
+# ---- owners and restaurant orders (#149) ----
+
+
+def test_owner_gets_an_order_placed_at_their_restaurant(parts):
+    service, orders, users = parts
+    placed = orders.add(make_draft(customer_id=4, restaurant_id=1))
+    assert service.get_order(users.get(2), placed.id) == placed  # user 2 owns restaurant 1
+
+
+def test_owner_cannot_get_an_order_from_another_restaurant(parts):
+    service, orders, users = parts
+    other = orders.add(make_draft(customer_id=4, restaurant_id=2))
+    with pytest.raises(OrderNotAllowedError):
+        service.get_order(users.get(2), other.id)
+
+
+def test_restaurant_orders_are_newest_first_and_only_that_restaurants(parts):
+    service, orders, _ = parts
+    first = orders.add(make_draft(restaurant_id=1))
+    orders.add(make_draft(restaurant_id=2))
+    third = orders.add(make_draft(restaurant_id=1))
+    assert [o.id for o in service.list_restaurant_orders(1)] == [third.id, first.id]
+
+
+def test_restaurant_with_no_orders_is_an_empty_list(parts):
+    service, _, _ = parts
+    assert service.list_restaurant_orders(1) == []
+
+
+def test_unknown_restaurant_raises_not_found(parts):
+    service, _, _ = parts
+    with pytest.raises(RestaurantNotFoundError):
+        service.list_restaurant_orders(999)
+
+
+def test_status_filter_keeps_only_matching_orders(parts, monkeypatch):
+    service, orders, _ = parts
+    placed = orders.add(make_draft(restaurant_id=1))
+    other = orders.add(make_draft(restaurant_id=1))
+    other = other.model_copy(update={"status": OrderStatus.cancelled})
+    monkeypatch.setattr(orders, "list_for_restaurant", lambda restaurant_id: [other, placed])
+    assert service.list_restaurant_orders(1, OrderStatus.placed) == [placed]
+    assert service.list_restaurant_orders(1) == [other, placed]

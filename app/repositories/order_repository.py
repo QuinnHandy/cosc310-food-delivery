@@ -37,6 +37,11 @@ class OrderRepository:
         mine = [order for order in self.list_all() if order.customer_id == customer_id]
         return sorted(mine, key=lambda order: order.id, reverse=True)
 
+    def list_for_restaurant(self, restaurant_id: int) -> list[Order]:
+        """The restaurant's orders, newest first. Empty if it has none."""
+        theirs = [order for order in self.list_all() if order.restaurant_id == restaurant_id]
+        return sorted(theirs, key=lambda order: order.id, reverse=True)
+
     def add(self, draft: OrderDraft) -> Order:
         """Saves a new order with the next unused ID and the current time, and returns it.
 

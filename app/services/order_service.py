@@ -1,4 +1,4 @@
-"""Order rules (#95, #96, #146): who may see which orders and who may move an order to which
+"""Order rules (#95, #96, #146, #149): who may see which orders and who may move an order to which
 status. Does no file access of its own."""
 
 from app.core.errors import ConflictError, ForbiddenError
@@ -6,6 +6,7 @@ from app.repositories.order_repository import OrderNotFoundError, OrderRepositor
 from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.customer_service import CustomerService
+from app.services.restaurant_service import RestaurantService
 
 # ---- Order status transitions (#146) ----
 #
@@ -65,12 +66,19 @@ class OrderService:
 
     A customer only ever sees their own orders: the ID always comes from the signed-in user,
     never from the request. An admin names the customer, and the customer must exist.
-    Viewing one order (#95): a customer may only open their own order; an admin may open any.
+    Viewing one order (#95): a customer may only open their own order; an admin may open any;
+    a restaurant owner may open any order placed at their own restaurant (#149).
     """
 
-    def __init__(self, order_repository: OrderRepository, customer_service: CustomerService) -> None:
+    def __init__(
+        self,
+        order_repository: OrderRepository,
+        customer_service: CustomerService,
+        restaurant_service: RestaurantService,
+    ) -> None:
         self._orders = order_repository
         self._customers = customer_service
+        self._restaurants = restaurant_service
 
     def list_my_orders(self, user: User) -> list[Order]:
         """The signed-in customer's orders, newest first. An empty list if they have none."""
@@ -85,16 +93,36 @@ class OrderService:
         self._customers.get_customer(customer_id)
         return self._orders.list_for_customer(customer_id)
 
-    def get_order(self, user: User, order_id: int) -> Order:
-        """One order (#95). A customer may view their own; an admin may view any.
+    def list_restaurant_orders(
+        self, restaurant_id: int, status: OrderStatus | None = None
+    ) -> list[Order]:
+        """A restaurant's orders, newest first (#149), optionally only those with `status`.
 
-        Raises OrderNotFoundError if no order has this ID, and OrderNotAllowedError if a
-        customer asks for another customer's order.
+        Raises RestaurantNotFoundError if no restaurant has this ID. A restaurant with no
+        orders (or none with that status) gives an empty list. Who may ask is decided at the
+        route by `require_restaurant_access`: an admin, or the owner of this restaurant.
+        """
+        self._restaurants.get_restaurant(restaurant_id)
+        orders = self._orders.list_for_restaurant(restaurant_id)
+        if status is None:
+            return orders
+        return [order for order in orders if order.status == status]
+
+    def get_order(self, user: User, order_id: int) -> Order:
+        """One order (#95, #149). A customer may view their own, an admin may view any, and a
+        restaurant owner may view any order placed at their own restaurant.
+
+        Raises OrderNotFoundError if no order has this ID, and OrderNotAllowedError if the
+        order belongs to someone else (another customer, or another restaurant).
         """
         order = self._orders.get_by_id(order_id)
-        if user.role != UserRole.admin and order.customer_id != user.id:
-            raise OrderNotAllowedError("You do not have permission to view this order")
-        return order
+        if user.role == UserRole.admin:
+            return order
+        if user.role == UserRole.customer and order.customer_id == user.id:
+            return order
+        if user.role == UserRole.restaurant_owner and order.restaurant_id == user.restaurant_id:
+            return order
+        raise OrderNotAllowedError("You do not have permission to view this order")
 
     def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
         """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).

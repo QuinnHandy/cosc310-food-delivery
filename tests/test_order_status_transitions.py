@@ -24,6 +24,7 @@ from app.services.order_service import (
     OrderService,
     OrderStatusNotAllowedError,
 )
+from app.services.restaurant_service import RestaurantService
 
 S = OrderStatus
 SEEDED_USER_IDS = {"admin": 1, "restaurant_owner": 2, "customer": 4}
@@ -59,7 +60,7 @@ def env(tmp_path):
     restaurants = RestaurantRepository(tmp_path / "restaurants.json")
     users = UserRepository(tmp_path / "users.json", restaurants)
     orders = OrderRepository(tmp_path / "orders.json")
-    service = OrderService(orders, CustomerService(users))
+    service = OrderService(orders, CustomerService(users), RestaurantService(restaurants))
 
     def order_in(status: OrderStatus, **draft_args):
         """A new order already at `status` (set directly in storage, skipping the rules)."""
