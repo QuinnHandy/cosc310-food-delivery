@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.dependencies import get_order_service, require_role
-from app.api.openapi import NOT_ALLOWED, NOT_SIGNED_IN, data_error
+from app.api.dependencies import get_order_service, require_restaurant_access, require_role
+from app.api.openapi import NOT_ALLOWED, NOT_SIGNED_IN, RESTAURANT_NOT_FOUND, RestaurantId, data_error
 from app.schemas.common import ErrorResponse
-from app.schemas.order import Order
+from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User
 from app.services.order_service import OrderService
 
@@ -33,8 +33,8 @@ ORDER_NOT_YOURS = {
     403: {
         "model": ErrorResponse,
         "description": (
-            "The account is deactivated, the role is not allowed "
-            "(restaurant owners), or the order belongs to another customer."
+            "The account is deactivated, or the order belongs to another customer "
+            "or another restaurant."
         ),
         "content": {
             "application/json": {
@@ -99,11 +99,35 @@ def list_customer_orders(
 )
 def get_order(
     order_id: OrderId,
-    user: User = Depends(require_role("customer", "admin")),
+    user: User = Depends(require_role("customer", "admin", "restaurant_owner")),
     service: OrderService = Depends(get_order_service),
 ) -> Order:
-    """Returns one order with the item names, prices and totals saved at checkout. A `customer` token sees only their own orders; an `admin` token sees any order.
+    """Returns one order with the item names, prices and totals saved at checkout. A `customer` token sees only their own orders; a `restaurant_owner` token sees orders placed at their own restaurant; an `admin` token sees any order.
 
-    Returns `401` without a valid token, `403` for a restaurant owner, a deactivated account, or a customer asking for another customer's order, `404` if no order has this ID, and `422` if the ID is not an integer.
+    Returns `401` without a valid token, `403` for a deactivated account, a customer asking for another customer's order, or an owner asking for another restaurant's order, `404` if no order has this ID, and `422` if the ID is not an integer.
     """
     return service.get_order(user, order_id)
+
+
+@router.get(
+    "/restaurants/{restaurant_id}/orders",
+    response_model=list[Order],
+    summary="List a restaurant's orders",
+    dependencies=[Depends(require_restaurant_access)],
+    responses={**NOT_SIGNED_IN, **NOT_ALLOWED, **RESTAURANT_NOT_FOUND, **DATA_ERROR},
+)
+def list_restaurant_orders(
+    restaurant_id: RestaurantId,
+    status: Annotated[
+        OrderStatus | None,
+        Query(description="Only return orders with this status. Leave out for all orders."),
+    ] = None,
+    service: OrderService = Depends(get_order_service),
+) -> list[Order]:
+    """Returns the orders placed at this restaurant, newest first. Requires an `admin` or the `restaurant_owner` of this restaurant.
+
+    Add `?status=` to keep only orders with that status. A restaurant with no matching orders gets `200` with an empty list `[]`. Each order keeps the item names and prices from checkout.
+
+    Returns `401` without a valid token, `403` for a customer, another restaurant's owner, or a deactivated account, `404` if no restaurant has this ID (admin only; other callers get `403`), and `422` if the ID is not an integer or the status is unknown.
+    """
+    return service.list_restaurant_orders(restaurant_id, status)
