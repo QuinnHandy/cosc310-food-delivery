@@ -53,7 +53,7 @@ def money(value: float) -> Decimal:
 
 def test_every_role_has_an_active_demo_account(demo):
     active_roles = {u.role for u in demo["users"].list_all() if u.is_active}
-    assert {UserRole.admin, UserRole.restaurant_owner, UserRole.customer} <= active_roles
+    assert set(UserRole) <= active_roles
 
 
 def test_every_demo_account_uses_the_password_in_the_readme(demo):
@@ -118,6 +118,8 @@ def test_orders_reference_real_customers_restaurants_and_menu_items(demo):
         assert users[order.customer_id].role == UserRole.customer
         assert restaurants[order.restaurant_id].name == order.restaurant_name
         assert order.delivery_address == users[order.customer_id].delivery_address
+        assert order.customer_name == users[order.customer_id].name
+        assert order.customer_phone == users[order.customer_id].phone
         for line in order.items:
             item = demo["menus"].get_item(line.menu_item_id)
             assert item.restaurant_id == order.restaurant_id
@@ -136,7 +138,8 @@ def test_order_totals_add_up(demo):
 
 def test_every_status_history_follows_the_transition_rules(demo):
     """Each step must be one STATUS_TRANSITIONS allows, made by a user whose role allows it,
-    so the seeded orders are ones the app itself could have produced."""
+    so the seeded orders are ones the app itself could have produced. Pickup and delivery are
+    made by the demo drivers."""
     users = {u.id: u for u in demo["users"].list_all()}
     for order in demo["orders"].list_all():
         history = order.status_history
@@ -188,10 +191,13 @@ def test_each_active_account_can_sign_in_and_see_its_orders(demo):
             response = client.get(f"/restaurants/{user.restaurant_id}/orders", headers=headers)
             assert response.status_code == 200
             assert response.json(), f"{user.email}'s restaurant has no orders to show"
-        else:
+        elif user.role == UserRole.admin:
             for restaurant in demo["restaurants"].list_all():
                 url = f"/restaurants/{restaurant.id}/orders"
                 assert client.get(url, headers=headers).status_code == 200
+        else:  # driver: signs in, but has no customer or restaurant pages (#151)
+            assert user.role == UserRole.driver
+            assert client.get("/customers/me/orders", headers=headers).status_code == 403
 
 
 def test_the_deactivated_demo_customer_cannot_sign_in(demo):
@@ -202,3 +208,15 @@ def test_the_deactivated_demo_customer_cannot_sign_in(demo):
                 "/auth/login", json={"email": user.email, "password": DEMO_PASSWORD}
             )
             assert response.status_code in (401, 403)
+
+
+def test_demo_drivers_made_the_delivery_steps(demo):
+    users = {u.id: u for u in demo["users"].list_all()}
+    driver_steps = [
+        step
+        for order in demo["orders"].list_all()
+        for step in order.status_history
+        if step.status in (OrderStatus.out_for_delivery, OrderStatus.delivered)
+    ]
+    assert driver_steps
+    assert {users[step.changed_by].role for step in driver_steps} == {UserRole.driver}

@@ -105,6 +105,20 @@ def test_checkout_creates_an_order_snapshot(env):
     assert env["orders"].get_by_id(order.id) == order  # it was really saved
 
 
+def test_checkout_copies_the_customers_name_and_phone_into_the_order(env):
+    fill_cart(env, (1, 1))
+    order = env["checkout"].checkout(env["alice"])
+    assert (order.customer_name, order.customer_phone) == ("Alice Smith", "250-555-0101")
+
+
+def test_order_keeps_the_customer_name_and_phone_after_the_profile_changes(env):
+    fill_cart(env, (1, 1))
+    order = env["checkout"].checkout(env["alice"])
+    env["users"].update(4, UserUpdate(name="Alice Jones", phone="250-555-9999"))
+    assert env["orders"].get_by_id(order.id).customer_name == "Alice Smith"
+    assert env["orders"].get_by_id(order.id).customer_phone == "250-555-0101"
+
+
 def test_checkout_order_starts_with_one_placed_history_entry(env):
     fill_cart(env, (1, 1))
     order = env["checkout"].checkout(env["alice"])
