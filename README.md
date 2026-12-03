@@ -75,6 +75,8 @@ The frontend includes sign-in and sign-out controls. Access permissions are chec
 
 The app runs as two containers: `backend` (FastAPI) and `frontend` (nginx, which serves the pages and forwards API calls to the backend).
 
+All release files, plus deploy, access and demo-scenario instructions for the TA, are in [`docs/milestone3/`](docs/milestone3/README.md). After changing a Dockerfile, compose file, `requirements.txt`, the nginx template or `demo-data/`, run `python scripts/sync_milestone3.py` to refresh the copies there. CI checks they match.
+
 **Team: build the images** (pinned to `linux/amd64`, so they also run on Intel/AMD machines), then export them:
 
 ```bash

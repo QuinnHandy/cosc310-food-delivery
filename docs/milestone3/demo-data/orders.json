@@ -1,0 +1,633 @@
+[
+  {
+    "customer_id": 4,
+    "restaurant_id": 1,
+    "restaurant_name": "Golden Dragon",
+    "items": [
+      {
+        "menu_item_id": 1,
+        "name": "Kung Pao Chicken",
+        "unit_price": 15.5,
+        "quantity": 1,
+        "line_total": 15.5
+      },
+      {
+        "menu_item_id": 3,
+        "name": "Beef Chow Mein",
+        "unit_price": 13.75,
+        "quantity": 1,
+        "line_total": 13.75
+      },
+      {
+        "menu_item_id": 2,
+        "name": "Vegetable Spring Rolls",
+        "unit_price": 7.0,
+        "quantity": 1,
+        "line_total": 7.0
+      }
+    ],
+    "subtotal": 36.25,
+    "delivery_fee": 4.99,
+    "total": 41.24,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 1,
+    "status": "delivered",
+    "created_at": "2026-11-14T18:05:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-14T18:05:00Z",
+        "changed_by": 4
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-14T18:17:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-14T18:29:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-14T18:41:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-14T18:53:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "delivered",
+        "changed_at": "2026-11-14T19:05:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 2,
+    "restaurant_name": "Spice Garden",
+    "items": [
+      {
+        "menu_item_id": 4,
+        "name": "Butter Chicken",
+        "unit_price": 16.0,
+        "quantity": 2,
+        "line_total": 32.0
+      },
+      {
+        "menu_item_id": 6,
+        "name": "Garlic Naan",
+        "unit_price": 3.5,
+        "quantity": 2,
+        "line_total": 7.0
+      }
+    ],
+    "subtotal": 39.0,
+    "delivery_fee": 4.99,
+    "total": 43.99,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 2,
+    "status": "delivered",
+    "created_at": "2026-11-15T19:30:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-15T19:30:00Z",
+        "changed_by": 5
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-15T19:42:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-15T19:54:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-15T20:06:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-15T20:18:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "delivered",
+        "changed_at": "2026-11-15T20:30:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 6,
+    "restaurant_id": 4,
+    "restaurant_name": "Casa Del Sol",
+    "items": [
+      {
+        "menu_item_id": 10,
+        "name": "Chicken Burrito",
+        "unit_price": 12.75,
+        "quantity": 1,
+        "line_total": 12.75
+      },
+      {
+        "menu_item_id": 12,
+        "name": "Guacamole & Chips",
+        "unit_price": 7.25,
+        "quantity": 1,
+        "line_total": 7.25
+      }
+    ],
+    "subtotal": 20.0,
+    "delivery_fee": 4.99,
+    "total": 24.99,
+    "delivery_address": "789 Pine Rd, Kelowna, BC",
+    "id": 3,
+    "status": "delivered",
+    "created_at": "2026-11-16T12:10:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-16T12:10:00Z",
+        "changed_by": 6
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-16T12:22:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-16T12:34:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-16T12:46:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-16T12:58:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "delivered",
+        "changed_at": "2026-11-16T13:10:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 4,
+    "restaurant_id": 3,
+    "restaurant_name": "Olive & Thyme",
+    "items": [
+      {
+        "menu_item_id": 7,
+        "name": "Chicken Souvlaki",
+        "unit_price": 15.0,
+        "quantity": 1,
+        "line_total": 15.0
+      },
+      {
+        "menu_item_id": 8,
+        "name": "Greek Salad",
+        "unit_price": 11.0,
+        "quantity": 1,
+        "line_total": 11.0
+      }
+    ],
+    "subtotal": 26.0,
+    "delivery_fee": 4.99,
+    "total": 30.99,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 4,
+    "status": "delivered",
+    "created_at": "2026-11-18T17:45:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-18T17:45:00Z",
+        "changed_by": 4
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-18T17:57:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-18T18:09:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-18T18:21:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-18T18:33:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "delivered",
+        "changed_at": "2026-11-18T18:45:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 4,
+    "restaurant_id": 2,
+    "restaurant_name": "Spice Garden",
+    "items": [
+      {
+        "menu_item_id": 5,
+        "name": "Vegetable Samosas",
+        "unit_price": 6.5,
+        "quantity": 2,
+        "line_total": 13.0
+      }
+    ],
+    "subtotal": 13.0,
+    "delivery_fee": 4.99,
+    "total": 17.99,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 5,
+    "status": "cancelled",
+    "created_at": "2026-11-20T13:00:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-20T13:00:00Z",
+        "changed_by": 4
+      },
+      {
+        "status": "cancelled",
+        "changed_at": "2026-11-20T13:12:00Z",
+        "changed_by": 4
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 1,
+    "restaurant_name": "Golden Dragon",
+    "items": [
+      {
+        "menu_item_id": 1,
+        "name": "Kung Pao Chicken",
+        "unit_price": 15.5,
+        "quantity": 2,
+        "line_total": 31.0
+      }
+    ],
+    "subtotal": 31.0,
+    "delivery_fee": 4.99,
+    "total": 35.99,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 6,
+    "status": "cancelled",
+    "created_at": "2026-11-22T20:15:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-22T20:15:00Z",
+        "changed_by": 5
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-22T20:27:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "cancelled",
+        "changed_at": "2026-11-22T20:39:00Z",
+        "changed_by": 2
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 5,
+    "restaurant_name": "Maple Street Diner",
+    "items": [
+      {
+        "menu_item_id": 13,
+        "name": "Classic Cheeseburger",
+        "unit_price": 13.5,
+        "quantity": 1,
+        "line_total": 13.5
+      },
+      {
+        "menu_item_id": 15,
+        "name": "Apple Pie",
+        "unit_price": 6.0,
+        "quantity": 1,
+        "line_total": 6.0
+      }
+    ],
+    "subtotal": 19.5,
+    "delivery_fee": 4.99,
+    "total": 24.49,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 7,
+    "status": "delivered",
+    "created_at": "2026-11-25T18:00:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-25T18:00:00Z",
+        "changed_by": 5
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-25T18:12:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-25T18:24:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-25T18:36:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-25T18:48:00Z",
+        "changed_by": 1
+      },
+      {
+        "status": "delivered",
+        "changed_at": "2026-11-25T19:00:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 1,
+    "restaurant_name": "Golden Dragon",
+    "items": [
+      {
+        "menu_item_id": 2,
+        "name": "Vegetable Spring Rolls",
+        "unit_price": 7.0,
+        "quantity": 2,
+        "line_total": 14.0
+      },
+      {
+        "menu_item_id": 1,
+        "name": "Kung Pao Chicken",
+        "unit_price": 15.5,
+        "quantity": 1,
+        "line_total": 15.5
+      }
+    ],
+    "subtotal": 29.5,
+    "delivery_fee": 4.99,
+    "total": 34.49,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 8,
+    "status": "out_for_delivery",
+    "created_at": "2026-11-30T18:20:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T18:20:00Z",
+        "changed_by": 5
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-30T18:32:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-30T18:44:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-30T18:56:00Z",
+        "changed_by": 2
+      },
+      {
+        "status": "out_for_delivery",
+        "changed_at": "2026-11-30T19:08:00Z",
+        "changed_by": 1
+      }
+    ]
+  },
+  {
+    "customer_id": 4,
+    "restaurant_id": 2,
+    "restaurant_name": "Spice Garden",
+    "items": [
+      {
+        "menu_item_id": 4,
+        "name": "Butter Chicken",
+        "unit_price": 16.0,
+        "quantity": 1,
+        "line_total": 16.0
+      },
+      {
+        "menu_item_id": 6,
+        "name": "Garlic Naan",
+        "unit_price": 3.5,
+        "quantity": 1,
+        "line_total": 3.5
+      }
+    ],
+    "subtotal": 19.5,
+    "delivery_fee": 4.99,
+    "total": 24.49,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 9,
+    "status": "ready_for_pickup",
+    "created_at": "2026-11-30T18:40:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T18:40:00Z",
+        "changed_by": 4
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-30T18:52:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-30T19:04:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "ready_for_pickup",
+        "changed_at": "2026-11-30T19:16:00Z",
+        "changed_by": 3
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 2,
+    "restaurant_name": "Spice Garden",
+    "items": [
+      {
+        "menu_item_id": 5,
+        "name": "Vegetable Samosas",
+        "unit_price": 6.5,
+        "quantity": 1,
+        "line_total": 6.5
+      },
+      {
+        "menu_item_id": 4,
+        "name": "Butter Chicken",
+        "unit_price": 16.0,
+        "quantity": 1,
+        "line_total": 16.0
+      }
+    ],
+    "subtotal": 22.5,
+    "delivery_fee": 4.99,
+    "total": 27.49,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 10,
+    "status": "preparing",
+    "created_at": "2026-11-30T19:00:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T19:00:00Z",
+        "changed_by": 5
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-30T19:12:00Z",
+        "changed_by": 3
+      },
+      {
+        "status": "preparing",
+        "changed_at": "2026-11-30T19:24:00Z",
+        "changed_by": 3
+      }
+    ]
+  },
+  {
+    "customer_id": 4,
+    "restaurant_id": 1,
+    "restaurant_name": "Golden Dragon",
+    "items": [
+      {
+        "menu_item_id": 1,
+        "name": "Kung Pao Chicken",
+        "unit_price": 15.5,
+        "quantity": 1,
+        "line_total": 15.5
+      }
+    ],
+    "subtotal": 15.5,
+    "delivery_fee": 4.99,
+    "total": 20.49,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 11,
+    "status": "accepted",
+    "created_at": "2026-11-30T19:15:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T19:15:00Z",
+        "changed_by": 4
+      },
+      {
+        "status": "accepted",
+        "changed_at": "2026-11-30T19:27:00Z",
+        "changed_by": 2
+      }
+    ]
+  },
+  {
+    "customer_id": 5,
+    "restaurant_id": 1,
+    "restaurant_name": "Golden Dragon",
+    "items": [
+      {
+        "menu_item_id": 2,
+        "name": "Vegetable Spring Rolls",
+        "unit_price": 7.0,
+        "quantity": 1,
+        "line_total": 7.0
+      },
+      {
+        "menu_item_id": 1,
+        "name": "Kung Pao Chicken",
+        "unit_price": 15.5,
+        "quantity": 1,
+        "line_total": 15.5
+      }
+    ],
+    "subtotal": 22.5,
+    "delivery_fee": 4.99,
+    "total": 27.49,
+    "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "id": 12,
+    "status": "placed",
+    "created_at": "2026-11-30T19:30:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T19:30:00Z",
+        "changed_by": 5
+      }
+    ]
+  },
+  {
+    "customer_id": 4,
+    "restaurant_id": 2,
+    "restaurant_name": "Spice Garden",
+    "items": [
+      {
+        "menu_item_id": 4,
+        "name": "Butter Chicken",
+        "unit_price": 16.0,
+        "quantity": 2,
+        "line_total": 32.0
+      },
+      {
+        "menu_item_id": 5,
+        "name": "Vegetable Samosas",
+        "unit_price": 6.5,
+        "quantity": 1,
+        "line_total": 6.5
+      }
+    ],
+    "subtotal": 38.5,
+    "delivery_fee": 4.99,
+    "total": 43.49,
+    "delivery_address": "123 Main St, Kelowna, BC",
+    "id": 13,
+    "status": "placed",
+    "created_at": "2026-11-30T19:35:00Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "changed_at": "2026-11-30T19:35:00Z",
+        "changed_by": 4
+      }
+    ]
+  }
+]
