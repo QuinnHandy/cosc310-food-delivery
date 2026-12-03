@@ -25,3 +25,14 @@ jobs:
 
       - name: Run pytest
         run: python -m pytest -v
+
+  docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Fails CI if either Dockerfile is broken.
+      - name: Build Docker images
+        run: docker compose -f docker-compose.yml -f docker-compose.build.yml build
