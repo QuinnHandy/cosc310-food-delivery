@@ -29,6 +29,8 @@ SEEDED_USERS = {
     "owner2": 3,  # owns restaurant 2
     "customer": 4,
     "deactivated": 6,  # a customer whose account is deactivated
+    "driver1": 7,
+    "driver2": 8,
 }
 
 

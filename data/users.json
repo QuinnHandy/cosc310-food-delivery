@@ -64,5 +64,27 @@
     "delivery_address": "789 Pine Rd, Kelowna, BC",
     "is_active": false,
     "restaurant_id": null
+  },
+  {
+    "id": 7,
+    "email": "driver1@foodapp.test",
+    "password_hash": "pbkdf2_sha256$600000$898066ead731c97a2cc1673f81769b0f$cd4bd266c4faf2de790c744c473692e9271f0205da79d3ed4a943fa7fd34e50e",
+    "role": "driver",
+    "name": "Driver 1",
+    "phone": "",
+    "delivery_address": "",
+    "is_active": true,
+    "restaurant_id": null
+  },
+  {
+    "id": 8,
+    "email": "driver2@foodapp.test",
+    "password_hash": "pbkdf2_sha256$600000$679b69a79e6dbc68e72c7ce191563551$d09670b0ce0b82037a6e955f29f131a7ce4a9ed59b3c3b7f9c4b566bfcba3c5e",
+    "role": "driver",
+    "name": "Driver 2",
+    "phone": "",
+    "delivery_address": "",
+    "is_active": true,
+    "restaurant_id": null
   }
 ]
