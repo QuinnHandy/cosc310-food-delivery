@@ -83,7 +83,7 @@ docker save -o backend-m3.tar cosc310-food-backend:m3
 docker save -o frontend-m3.tar cosc310-food-frontend:m3
 ```
 
-**TA: load and start** (no build or Python install needed):
+**TA: load and start** (no build or Python install needed). Download `backend-m3.tar`, `frontend-m3.tar` and `docker-compose.yml` from the `m3-release` GitHub Release into one folder, then run these commands in that folder:
 
 ```bash
 docker load -i backend-m3.tar

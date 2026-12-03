@@ -223,3 +223,6 @@ __marimo__/
 # Data the app creates at runtime (a missing file means "none yet")
 data/sessions.json
 data/carts.json
+
+# Docker image exports (docker save); uploaded to the release, never committed
+*.tar
