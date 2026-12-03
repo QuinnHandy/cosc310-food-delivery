@@ -60,6 +60,8 @@ Every account uses the password **`Password123!`** (demo only).
 | `alice@foodapp.test` | customer | Active, with a delivery address and past orders |
 | `bob@foodapp.test` | customer | Active, with a delivery address and past orders |
 | `carol@foodapp.test` | customer | **Deactivated**, so sign-in is refused |
+| `driver1@foodapp.test` | driver | Delivery driver; made the pickups and deliveries in the order history |
+| `driver2@foodapp.test` | driver | Delivery driver; has order 8 out for delivery |
 
 ### Demo data
 
@@ -72,7 +74,7 @@ Every account uses the password **`Password123!`** (demo only).
 | `accepted` | 11 (Golden Dragon) |
 | `preparing` | 10 (Spice Garden) |
 | `ready_for_pickup` | 9 (Spice Garden) |
-| `out_for_delivery` | 8 (Golden Dragon) |
+| `out_for_delivery` | 8 (Golden Dragon, with driver2) |
 | `delivered` | 1, 2, 3, 4, 7 |
 | `cancelled` | 5 (by the customer), 6 (by the owner) |
 
@@ -103,7 +105,7 @@ Each scenario starts from fresh data. Run `docker compose down -v && docker comp
 
 **E. Accounts and access control**
 1. Register a new customer at `/account`, then update the delivery address.
-2. Sign in as `carol@foodapp.test`: refused, because the account is deactivated.
+2. Sign in as `carol@foodapp.test`: refused, because the account is deactivated. Sign in as `driver1@foodapp.test`: allowed, but customer pages such as `GET /customers/me/orders` return `403`.
 3. As `admin@foodapp.test`, view customer 4 and their orders (`GET /customers/4`, `GET /customers/4/orders`).
 4. As `alice@foodapp.test`, `GET /orders/2` (Bob's order) returns `403`.
 

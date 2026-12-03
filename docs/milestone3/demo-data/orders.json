@@ -30,6 +30,8 @@
     "delivery_fee": 4.99,
     "total": 41.24,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 1,
     "status": "delivered",
     "created_at": "2026-11-14T18:05:00Z",
@@ -57,12 +59,12 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-14T18:53:00Z",
-        "changed_by": 1
+        "changed_by": 7
       },
       {
         "status": "delivered",
         "changed_at": "2026-11-14T19:05:00Z",
-        "changed_by": 1
+        "changed_by": 7
       }
     ]
   },
@@ -90,6 +92,8 @@
     "delivery_fee": 4.99,
     "total": 43.99,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 2,
     "status": "delivered",
     "created_at": "2026-11-15T19:30:00Z",
@@ -117,12 +121,12 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-15T20:18:00Z",
-        "changed_by": 1
+        "changed_by": 8
       },
       {
         "status": "delivered",
         "changed_at": "2026-11-15T20:30:00Z",
-        "changed_by": 1
+        "changed_by": 8
       }
     ]
   },
@@ -150,6 +154,8 @@
     "delivery_fee": 4.99,
     "total": 24.99,
     "delivery_address": "789 Pine Rd, Kelowna, BC",
+    "customer_name": "Carol Lee",
+    "customer_phone": "250-555-0103",
     "id": 3,
     "status": "delivered",
     "created_at": "2026-11-16T12:10:00Z",
@@ -177,12 +183,12 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-16T12:58:00Z",
-        "changed_by": 1
+        "changed_by": 7
       },
       {
         "status": "delivered",
         "changed_at": "2026-11-16T13:10:00Z",
-        "changed_by": 1
+        "changed_by": 7
       }
     ]
   },
@@ -210,6 +216,8 @@
     "delivery_fee": 4.99,
     "total": 30.99,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 4,
     "status": "delivered",
     "created_at": "2026-11-18T17:45:00Z",
@@ -237,12 +245,12 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-18T18:33:00Z",
-        "changed_by": 1
+        "changed_by": 8
       },
       {
         "status": "delivered",
         "changed_at": "2026-11-18T18:45:00Z",
-        "changed_by": 1
+        "changed_by": 8
       }
     ]
   },
@@ -263,6 +271,8 @@
     "delivery_fee": 4.99,
     "total": 17.99,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 5,
     "status": "cancelled",
     "created_at": "2026-11-20T13:00:00Z",
@@ -296,6 +306,8 @@
     "delivery_fee": 4.99,
     "total": 35.99,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 6,
     "status": "cancelled",
     "created_at": "2026-11-22T20:15:00Z",
@@ -341,6 +353,8 @@
     "delivery_fee": 4.99,
     "total": 24.49,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 7,
     "status": "delivered",
     "created_at": "2026-11-25T18:00:00Z",
@@ -368,12 +382,12 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-25T18:48:00Z",
-        "changed_by": 1
+        "changed_by": 7
       },
       {
         "status": "delivered",
         "changed_at": "2026-11-25T19:00:00Z",
-        "changed_by": 1
+        "changed_by": 7
       }
     ]
   },
@@ -401,6 +415,8 @@
     "delivery_fee": 4.99,
     "total": 34.49,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 8,
     "status": "out_for_delivery",
     "created_at": "2026-11-30T18:20:00Z",
@@ -428,7 +444,7 @@
       {
         "status": "out_for_delivery",
         "changed_at": "2026-11-30T19:08:00Z",
-        "changed_by": 1
+        "changed_by": 8
       }
     ]
   },
@@ -456,6 +472,8 @@
     "delivery_fee": 4.99,
     "total": 24.49,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 9,
     "status": "ready_for_pickup",
     "created_at": "2026-11-30T18:40:00Z",
@@ -506,6 +524,8 @@
     "delivery_fee": 4.99,
     "total": 27.49,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 10,
     "status": "preparing",
     "created_at": "2026-11-30T19:00:00Z",
@@ -544,6 +564,8 @@
     "delivery_fee": 4.99,
     "total": 20.49,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 11,
     "status": "accepted",
     "created_at": "2026-11-30T19:15:00Z",
@@ -584,6 +606,8 @@
     "delivery_fee": 4.99,
     "total": 27.49,
     "delivery_address": "456 Oak Ave, Kelowna, BC",
+    "customer_name": "Bob Jones",
+    "customer_phone": "250-555-0102",
     "id": 12,
     "status": "placed",
     "created_at": "2026-11-30T19:30:00Z",
@@ -619,6 +643,8 @@
     "delivery_fee": 4.99,
     "total": 43.49,
     "delivery_address": "123 Main St, Kelowna, BC",
+    "customer_name": "Alice Smith",
+    "customer_phone": "250-555-0101",
     "id": 13,
     "status": "placed",
     "created_at": "2026-11-30T19:35:00Z",
