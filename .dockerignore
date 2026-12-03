@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+tests
+docs
+scrum
+*.tar
+.env
+# Runtime files: the image must start with no sessions or carts.
+data/sessions.json
+data/carts.json
