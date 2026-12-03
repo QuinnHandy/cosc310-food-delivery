@@ -1,0 +1,33 @@
+# Starts the whole app from the two loaded images. No build step is needed:
+#   docker load -i backend-m3.tar
+#   docker load -i frontend-m3.tar
+#   docker compose up -d
+# Then open http://localhost:8080 (API docs: http://localhost:8000/docs).
+#
+# Data written during the demo lives in the "app-data" volume and survives
+# `docker compose down` / `up`. To reset to the seeded demo data: `docker compose down -v`.
+
+services:
+  backend:
+    image: cosc310-food-backend:m3
+    environment:
+      APP_DATA_DIR: /app/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - app-data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    image: cosc310-food-frontend:m3
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  app-data:

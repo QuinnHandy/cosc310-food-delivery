@@ -71,6 +71,32 @@ The application is available at `http://127.0.0.1:8000`.
 
 The frontend includes sign-in and sign-out controls. Access permissions are checked by the backend, not by the web pages.
 
+## Run with Docker
+
+The app runs as two containers: `backend` (FastAPI) and `frontend` (nginx, which serves the pages and forwards API calls to the backend).
+
+**Team: build the images** (pinned to `linux/amd64`, so they also run on Intel/AMD machines), then export them:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml build
+docker save -o backend-m3.tar cosc310-food-backend:m3
+docker save -o frontend-m3.tar cosc310-food-frontend:m3
+```
+
+**TA: load and start** (no build or Python install needed):
+
+```bash
+docker load -i backend-m3.tar
+docker load -i frontend-m3.tar
+docker compose up -d
+```
+
+Open [http://localhost:8080](http://localhost:8080). The API docs are at [http://localhost:8000/docs](http://localhost:8000/docs).
+
+- **Change ports:** set `FRONTEND_PORT` or `BACKEND_PORT`, e.g. `FRONTEND_PORT=9090 docker compose up -d`.
+- **Data:** orders, carts and sign-ins are kept in the `app-data` volume, so they survive `docker compose down` / `up`.
+- **Reset to the demo data:** `docker compose down -v`, then `docker compose up -d`.
+
 ## Demo Accounts and Authentication
 
 The seeded users in `data/users.json` share the **demo-only** password `Password123!`.
