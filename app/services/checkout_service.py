@@ -9,7 +9,11 @@ The order of work matters:
 2. Price the cart from the *current* menu with the shared pricing function (pricing.py), never
    from prices the client or the cart supplied.
 3. Save the order first, then mark the cart `checked_out`. If saving the order fails, the
-   cart is left exactly as it was, so the customer can try again.
+   cart is left exactly as it was, so the customer can try again (#164).
+4. If the order was saved but closing the cart fails (#164), the order still counts as placed:
+   it is returned, not an error, and `CheckoutResult.cart_closed` is False so the route can say
+   so. Reporting an error here would invite the customer to check out again and be charged twice.
+   The cart stays active with its lines until it is closed by a later checkout or cart change.
 
 Rules shared with the cart are not re-implemented here (#109): the customer check is
 CustomerService.require_active_customer and the item check is MenuService.get_orderable_item.
@@ -18,10 +22,12 @@ refused is still a CheckoutError.
 """
 
 from decimal import Decimal
+from typing import NamedTuple
 
 from app.core.errors import (
     BusinessRuleError,
     ConflictError,
+    DataAccessError,
     ForbiddenError,
 )
 from app.repositories.menu_repository import MenuItemNotFoundError
@@ -63,6 +69,13 @@ class CartChangedError(CheckoutError):
 class InvalidQuantityError(BusinessRuleError, CheckoutError):
     """A cart line has an invalid quantity (422)."""
 
+class CheckoutResult(NamedTuple):
+    """What checkout produced (#164)."""
+
+    order: Order
+    cart_closed: bool  # False if the order was saved but the cart could not be closed
+
+
 class CheckoutService:
     """Places an order from the signed-in customer's cart."""
 
@@ -85,8 +98,17 @@ class CheckoutService:
     def checkout(self, user: User) -> Order:
         """Creates an order from the user's active cart and returns it.
 
+        Same as place_order, for callers that do not care whether the cart was closed.
+        """
+        return self.place_order(user).order
+
+    def place_order(self, user: User) -> CheckoutResult:
+        """Creates an order from the user's active cart.
+
         Raises a CheckoutError subclass (nothing is written) when any rule fails.
-        DataAccessError from a repository passes through, and the cart is then unchanged.
+        DataAccessError while saving the order passes through, and the cart is then unchanged
+        and no order exists. DataAccessError while closing the cart (after the order was saved)
+        does not: the order is returned with cart_closed=False (#164).
         """
         customer = self._require_active_customer(user)
         delivery_address = customer.delivery_address.strip()
@@ -110,8 +132,12 @@ class CheckoutService:
         draft = self._build_draft(customer, delivery_address, restaurant.id, restaurant.name, cart, items)
 
         order = self._orders.add(draft)  # if this raises, the cart has not been touched
-        self._carts.mark_checked_out(cart)
-        return order
+        try:
+            self._carts.mark_checked_out(cart)
+        except DataAccessError:
+            # The order is already saved, so it is placed. Do not report a failure.
+            return CheckoutResult(order, cart_closed=False)
+        return CheckoutResult(order, cart_closed=True)
 
     # ---- steps ----
 
