@@ -124,12 +124,12 @@ The seeded users share the **demo-only** password `Password123!`. The same accou
 | `placed` | 12 (Golden Dragon), 13 (Spice Garden) | Owner accepts, or customer/owner cancels |
 | `accepted` | 11 (Golden Dragon) | Owner moves to `preparing`, or cancels |
 | `preparing` | 10 (Spice Garden) | Owner moves to `ready_for_pickup` |
-| `ready_for_pickup` | 9 (Spice Garden) | Picked up for delivery |
-| `out_for_delivery` | 8 (Golden Dragon) | Marked delivered |
+| `ready_for_pickup` | 9 (Spice Garden) | A driver picks it up (`out_for_delivery`) |
+| `out_for_delivery` | 8 (Golden Dragon, with driver2) | The driver marks it delivered |
 | `delivered` | 1, 2, 3, 4, 7 | History and reports. Order 1 keeps the $13.75 paid for *Beef Chow Mein*, though the menu now says $14.25. Order 3 belongs to deactivated Carol |
 | `cancelled` | 5 (by Alice while placed), 6 (by owner1 after accepting) | Cancelled orders in history and reports |
 
-Every order's `status_history` follows the transition rules in `app/services/order_service.py`; `tests/test_demo_data.py` checks this and the rest of `demo-data/`.
+Each order stores the customer's name and phone from checkout. Every `status_history` follows the transition rules in `app/services/order_service.py`, with pickup and delivery done by `driver1` or `driver2`. `tests/test_demo_data.py` checks this and the rest of `demo-data/`.
 
 You can sign in through the `/account` page or use the API:
 
