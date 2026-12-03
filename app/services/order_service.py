@@ -1,18 +1,67 @@
-"""Order rules (#95, #96): who may see which orders. Does no file access of its own."""
+"""Order rules (#95, #96, #146): who may see which orders and who may move an order to which
+status. Does no file access of its own."""
 
-from app.core.errors import ForbiddenError
+from app.core.errors import ConflictError, ForbiddenError
 from app.repositories.order_repository import OrderNotFoundError, OrderRepository
-from app.schemas.order import Order
+from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.customer_service import CustomerService
+
+# ---- Order status transitions (#146) ----
+#
+# The one place that says how an order may move between statuses. Every endpoint that changes
+# a status (owner updates #147, cancelling #148, the delivery workflow #156/#157) goes through
+# OrderService.change_status, which applies this table.
+#
+# Key:   (current status, requested status)
+# Value: the roles allowed to make that change.
+#
+#   placed           -> accepted          restaurant_owner, admin
+#   accepted         -> preparing         restaurant_owner, admin
+#   preparing        -> ready_for_pickup  restaurant_owner, admin
+#   ready_for_pickup -> out_for_delivery  driver, admin
+#   out_for_delivery -> delivered         driver, admin
+#   placed           -> cancelled         customer, restaurant_owner, admin
+#   accepted         -> cancelled         customer, restaurant_owner, admin
+#
+# Any pair not listed is refused with a 409, including skipping a step, going backwards and
+# leaving delivered or cancelled (both final). Roles are plain strings that match
+# UserRole values. "driver" is not a UserRole yet (#151), so it is written as a string here
+# and this table does not depend on #151 being merged.
+_OWNER_OR_ADMIN = frozenset({"restaurant_owner", "admin"})
+_DRIVER_OR_ADMIN = frozenset({"driver", "admin"})
+_CANCELLERS = frozenset({"customer", "restaurant_owner", "admin"})
+
+STATUS_TRANSITIONS: dict[tuple[OrderStatus, OrderStatus], frozenset[str]] = {
+    (OrderStatus.placed, OrderStatus.accepted): _OWNER_OR_ADMIN,
+    (OrderStatus.accepted, OrderStatus.preparing): _OWNER_OR_ADMIN,
+    (OrderStatus.preparing, OrderStatus.ready_for_pickup): _OWNER_OR_ADMIN,
+    (OrderStatus.ready_for_pickup, OrderStatus.out_for_delivery): _DRIVER_OR_ADMIN,
+    (OrderStatus.out_for_delivery, OrderStatus.delivered): _DRIVER_OR_ADMIN,
+    (OrderStatus.placed, OrderStatus.cancelled): _CANCELLERS,
+    (OrderStatus.accepted, OrderStatus.cancelled): _CANCELLERS,
+}
 
 
 class OrderNotAllowedError(ForbiddenError):
     """Raised when a customer asks for an order that belongs to someone else."""
 
 
+class InvalidStatusTransitionError(ConflictError):
+    """Raised when the transition table has no entry for the requested status change."""
+
+    def __init__(self, order_id: int, current: OrderStatus, requested: OrderStatus) -> None:
+        super().__init__(
+            f"Cannot change order {order_id} from '{current.value}' to '{requested.value}'"
+        )
+
+
+class OrderStatusNotAllowedError(ForbiddenError):
+    """Raised when the user may not make a status change that is otherwise valid."""
+
+
 class OrderService:
-    """Lists a customer's orders through the order repository.
+    """Lists a customer's orders and changes order statuses through the order repository.
 
     A customer only ever sees their own orders: the ID always comes from the signed-in user,
     never from the request. An admin names the customer, and the customer must exist.
@@ -46,3 +95,35 @@ class OrderService:
         if user.role != UserRole.admin and order.customer_id != user.id:
             raise OrderNotAllowedError("You do not have permission to view this order")
         return order
+
+    def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
+        """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).
+
+        Checks, in order:
+        1. The order exists (OrderNotFoundError, 404).
+        2. The change is in the table (InvalidStatusTransitionError, 409). This comes before
+           the role check, so a change out of delivered or cancelled is always a 409.
+        3. The user's role may make it (OrderStatusNotAllowedError, 403).
+        4. The order is theirs: an owner only for their own restaurant, a customer only for
+           their own order (OrderStatusNotAllowedError, 403). An admin may change any order.
+        Returns the updated order; only its status and status_history change.
+        """
+        order = self._orders.get_by_id(order_id)
+
+        allowed_roles = STATUS_TRANSITIONS.get((order.status, new_status))
+        if allowed_roles is None:
+            raise InvalidStatusTransitionError(order_id, order.status, new_status)
+
+        if user.role.value not in allowed_roles:
+            raise OrderStatusNotAllowedError(
+                f"A {user.role.value} cannot change an order to '{new_status.value}'"
+            )
+
+        if user.role == UserRole.restaurant_owner and order.restaurant_id != user.restaurant_id:
+            raise OrderStatusNotAllowedError("You can only change orders for your own restaurant")
+        if user.role == UserRole.customer and order.customer_id != user.id:
+            raise OrderStatusNotAllowedError("You can only change your own orders")
+        # TODO(#156/#157): a driver may only change orders on a delivery assigned to them.
+        # That check belongs to the delivery workflow, which does not exist yet.
+
+        return self._orders.update_status(order_id, new_status, user.id)
