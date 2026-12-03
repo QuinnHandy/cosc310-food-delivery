@@ -9,6 +9,7 @@ class UserRole(str, Enum):
     customer = "customer"
     restaurant_owner = "restaurant_owner"
     admin = "admin"
+    driver = "driver"
 
 
 def _normalise_email(value: str) -> str:
@@ -29,7 +30,7 @@ class _UserFields(BaseModel):
     password_hash: str = Field(
         description="Hashed password (pbkdf2_sha256$iterations$salt$hash). Never a plain password."
     )
-    role: UserRole = Field(description="'customer', 'restaurant_owner' or 'admin'.")
+    role: UserRole = Field(description="'customer', 'restaurant_owner', 'admin' or 'driver'.")
     name: str = Field(min_length=1, description="Display name. Must not be empty.")
     phone: str = Field(default="", description="Phone number. Optional.")
     delivery_address: str = Field(
@@ -94,7 +95,7 @@ class UserPublic(BaseModel):
 
     id: int = Field(description="Server-assigned unique ID. Never changes and is never reused.")
     email: str = Field(description="Login email, lowercase.")
-    role: UserRole = Field(description="'customer', 'restaurant_owner' or 'admin'.")
+    role: UserRole = Field(description="'customer', 'restaurant_owner', 'admin' or 'driver'.")
     name: str = Field(description="Display name.")
     phone: str = Field(description="Phone number. Empty if not set.")
     delivery_address: str = Field(description="Default delivery address. Empty if not set.")

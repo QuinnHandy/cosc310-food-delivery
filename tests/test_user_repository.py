@@ -246,8 +246,24 @@ def test_committed_seed_data_loads_and_passwords_verify():
 
     users = repo.list_all()
 
-    assert [u.id for u in users] == [1, 2, 3, 4, 5, 6]
+    assert [u.id for u in users] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [u.role for u in users].count("driver") == 2
     assert [u.role for u in users].count("admin") == 1
     assert {u.restaurant_id for u in users if u.role == "restaurant_owner"} == {1, 2}
     assert [u.email for u in users if not u.is_active] == ["carol@foodapp.test"]
     assert all(verify_password("Password123!", u.password_hash) for u in users)
+
+def test_add_driver(tmp_path):
+    repo, _, _ = make_repo(tmp_path, [entry(1)])
+
+    created = repo.add(new_user(role="driver"))
+
+    assert created.role == "driver"
+    assert created.restaurant_id is None
+    assert created.is_active is True
+    assert repo.get(created.id) == created
+
+
+def test_model_rejects_driver_with_restaurant_id():
+    with pytest.raises(ValidationError):
+        User(**entry(1, role="driver", restaurant_id=1))
