@@ -79,6 +79,19 @@ def test_list_for_customer_returns_only_their_orders_newest_first(order_file):
     assert [order.id for order in repo.list_for_customer(5)] == [2]
 
 
+def test_list_for_restaurant_returns_only_its_orders_newest_first(order_file):
+    repo = OrderRepository(order_file)
+    repo.add(make_draft(restaurant_id=1))
+    repo.add(make_draft(restaurant_id=2))
+    repo.add(make_draft(restaurant_id=1))
+    assert [order.id for order in repo.list_for_restaurant(1)] == [3, 1]
+    assert [order.id for order in repo.list_for_restaurant(2)] == [2]
+
+
+def test_list_for_restaurant_is_empty_when_it_has_no_orders(order_file):
+    assert OrderRepository(order_file).list_for_restaurant(1) == []
+
+
 def test_ids_are_not_reused(order_file):
     repo = OrderRepository(order_file)
     repo.add(make_draft())
