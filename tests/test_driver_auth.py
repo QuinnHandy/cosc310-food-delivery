@@ -1,10 +1,16 @@
+"""Tests for driver authentication and role enforcement (#151).
 
+Verifies that demo drivers can sign in but cannot access
+endpoints reserved for customers, restaurant owners, or admins.
+All tests operate on isolated temporary data.
+"""
 import pytest
 
 from app.api.dependencies import require_role
 from app.schemas.user import UserRole
 
 
+# Verify that both seeded driver accounts can authenticate.
 @pytest.mark.parametrize("number", [1, 2])
 def test_driver_can_login(client, number):
     response = client.post(
@@ -18,22 +24,6 @@ def test_driver_can_login(client, number):
     assert response.status_code == 200
     assert response.json()["role"] == "driver"
     assert response.json()["token"]
-
-
-@pytest.fixture
-def driver_headers(client):
-    response = client.post(
-        "/auth/login",
-        json={
-            "email": "driver1@foodapp.test",
-            "password": "Password123!",
-        },
-    )
-
-    assert response.status_code == 200
-    return {
-        "Authorization": f"Bearer {response.json()['token']}"
-    }
 
 
 @pytest.mark.parametrize(
@@ -51,6 +41,7 @@ def driver_headers(client):
         }),
     ],
 )
+# Drivers must not have access to endpoints reserved for other roles.
 def test_driver_cannot_access_other_roles(
     client, driver_headers, method, path, body
 ):
@@ -61,7 +52,7 @@ def test_driver_cannot_access_other_roles(
     assert response.status_code == 403
     assert response.json()["code"] == "forbidden"
 
-
+# Ensure the existing role dependency supports the new driver role.
 def test_require_role_accepts_driver():
     assert callable(require_role("driver"))
     assert callable(require_role(UserRole.driver))
