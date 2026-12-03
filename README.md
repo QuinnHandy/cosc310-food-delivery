@@ -99,7 +99,7 @@ Open [http://localhost:8080](http://localhost:8080). The API docs are at [http:/
 
 ## Demo Accounts and Authentication
 
-The seeded users in `data/users.json` share the **demo-only** password `Password123!`.
+The seeded users share the **demo-only** password `Password123!`. The same accounts are in `data/` (local runs and tests) and `demo-data/` (baked into the Docker image).
 
 | Email | Role | Notes |
 |---|---|---|
@@ -109,6 +109,25 @@ The seeded users in `data/users.json` share the **demo-only** password `Password
 | `alice@foodapp.test` | `customer` | Active customer with a delivery address |
 | `bob@foodapp.test` | `customer` | Active customer with a delivery address |
 | `carol@foodapp.test` | `customer` | Deactivated account; useful for testing rejected access |
+
+### Demo data in the Docker image
+
+`demo-data/` is what the containers start with (and what `docker compose down -v` resets to). On top of the accounts above it has:
+
+- **Restaurants and menus:** five restaurants with three items each. Golden Dragon's *Beef Chow Mein* is already unavailable; any other item can be marked unavailable or repriced by its owner or the admin.
+- **Orders 1–13 in every status**, so order lists and reports are never empty:
+
+| Status | Orders | Useful for |
+|---|---|---|
+| `placed` | 12 (Golden Dragon), 13 (Spice Garden) | Owner accepts, or customer/owner cancels |
+| `accepted` | 11 (Golden Dragon) | Owner moves to `preparing`, or cancels |
+| `preparing` | 10 (Spice Garden) | Owner moves to `ready_for_pickup` |
+| `ready_for_pickup` | 9 (Spice Garden) | Picked up for delivery |
+| `out_for_delivery` | 8 (Golden Dragon) | Marked delivered |
+| `delivered` | 1, 2, 3, 4, 7 | History and reports. Order 1 keeps the $13.75 paid for *Beef Chow Mein*, though the menu now says $14.25. Order 3 belongs to deactivated Carol |
+| `cancelled` | 5 (by Alice while placed), 6 (by owner1 after accepting) | Cancelled orders in history and reports |
+
+Every order's `status_history` follows the transition rules in `app/services/order_service.py`; `tests/test_demo_data.py` checks this and the rest of `demo-data/`.
 
 You can sign in through the `/account` page or use the API:
 
