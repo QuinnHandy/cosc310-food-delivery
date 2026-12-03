@@ -145,6 +145,25 @@ def test_valid_stored_order_loads(order_file):
     assert OrderRepository(order_file).get_by_id(1).customer_id == 4
 
 
+def test_order_saved_before_status_history_loads_with_empty_history(order_file):
+    assert "status_history" not in VALID_ORDER
+    order_file.write_text(json.dumps([VALID_ORDER]))
+    assert OrderRepository(order_file).get_by_id(1).status_history == []
+
+
+@pytest.mark.parametrize("status", [s.value for s in OrderStatus])
+def test_every_status_loads_from_file(order_file, status):
+    order_file.write_text(json.dumps([{**VALID_ORDER, "status": status}]))
+    assert OrderRepository(order_file).get_by_id(1).status == OrderStatus(status)
+
+
+def test_new_order_history_survives_reload(order_file):
+    saved = OrderRepository(order_file).add(make_draft())
+    loaded = OrderRepository(order_file).get_by_id(saved.id)
+    assert [(h.status, h.changed_by) for h in loaded.status_history] == [(OrderStatus.placed, 4)]
+    assert loaded.status_history == saved.status_history
+
+
 def test_committed_orders_file_is_valid_and_starts_empty():
     # data/orders.json is committed as [] so the file exists from the first run.
     from app.core.config import PROJECT_ROOT

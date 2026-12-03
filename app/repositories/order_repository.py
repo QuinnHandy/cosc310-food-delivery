@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.core.errors import NotFoundError
 from app.repositories.json_store import JsonStore, next_id
-from app.schemas.order import Order, OrderDraft
+from app.schemas.order import Order, OrderDraft, OrderStatus, StatusChange
 
 
 class OrderNotFoundError(NotFoundError):
@@ -13,8 +13,9 @@ class OrderNotFoundError(NotFoundError):
 class OrderRepository:
     """Reads and writes orders in a JSON file. A missing file means there are no orders yet.
 
-    Only stores orders; the rules about who may place or see one live in the service.
-    Orders are never edited or deleted here, so there is no update method.
+    Only stores orders; the rules about who may place, see or move one live in the service.
+    Orders are never deleted. The only edit is a status change (update_status), which never
+    touches the snapshot (items, prices, totals, address).
     """
 
     def __init__(self, order_file: Path) -> None:
@@ -37,12 +38,44 @@ class OrderRepository:
         return sorted(mine, key=lambda order: order.id, reverse=True)
 
     def add(self, draft: OrderDraft) -> Order:
-        """Saves a new order with the next unused ID and the current time, and returns it."""
+        """Saves a new order with the next unused ID and the current time, and returns it.
+
+        Its status history starts with one 'placed' entry made by the customer.
+        """
         orders = self.list_all()
+        created_at = datetime.now(timezone.utc)
         order = Order(
             **draft.model_dump(),
             id=next_id(orders),
-            created_at=datetime.now(timezone.utc),
+            created_at=created_at,
+            status_history=[
+                StatusChange(
+                    status=OrderStatus.placed, changed_at=created_at, changed_by=draft.customer_id
+                )
+            ],
         )
         self._store.save([*orders, order])
         return order
+
+    def update_status(self, order_id: int, new_status: OrderStatus, changed_by: int) -> Order:
+        """Sets the order's status, appends the change to its history, saves and returns it.
+
+        Does not check whether the change is allowed; OrderService does that.
+        Raises OrderNotFoundError if no order has this ID.
+        """
+        orders = self.list_all()
+        for index, order in enumerate(orders):
+            if order.id == order_id:
+                change = StatusChange(
+                    status=new_status, changed_at=datetime.now(timezone.utc), changed_by=changed_by
+                )
+                updated = order.model_copy(
+                    update={
+                        "status": new_status,
+                        "status_history": [*order.status_history, change],
+                    }
+                )
+                orders[index] = updated
+                self._store.save(orders)
+                return updated
+        raise OrderNotFoundError(f"Order {order_id} not found")
