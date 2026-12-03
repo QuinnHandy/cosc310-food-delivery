@@ -36,3 +36,19 @@ jobs:
       # Fails CI if either Dockerfile is broken.
       - name: Build Docker images
         run: docker compose -f docker-compose.yml -f docker-compose.build.yml build
+
+  # The M3 gate (#195): export the images, load them from the .tar files with nothing else
+  # present, start them with docker compose and sign in as every role. Same scripts the team
+  # runs before tagging, so a release that would fail for the TA fails here first.
+  docker-dry-run:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Export images to .tar
+        run: scripts/export-images.sh HEAD release
+
+      - name: Dry-run the release from the .tar files
+        run: scripts/dry-run-release.sh release
