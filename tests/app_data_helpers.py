@@ -32,6 +32,8 @@ SEEDED_USERS = {
     "customer": 4,  # Alice
     "customer2": 5,  # Bob
     "deactivated": 6,  # Carol, a deactivated customer
+    "driver1": 7,
+    "driver2": 8,
 }
 
 
