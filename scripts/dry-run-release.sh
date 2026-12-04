@@ -62,6 +62,9 @@ ok() { echo "  ok    $*"; PASSED=$((PASSED + 1)); }
 
 # request METHOD URL [TOKEN] [JSON-BODY] -> sets CODE and BODY
 request() {
+  # curl writes no file when the server refuses the connection (normal while the stack is
+  # starting), so create the file first or the cat below fails under set -e.
+  : > "$STAGE/body"
   local args=(-s -o "$STAGE/body" -w '%{http_code}' -X "$1" "$2")
   [[ -n "${3:-}" ]] && args+=(-H "Authorization: Bearer $3")
   [[ -n "${4:-}" ]] && args+=(-H 'Content-Type: application/json' -d "$4")

@@ -127,31 +127,44 @@ class OrderService:
     def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
         """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).
 
-        Checks, in order:
+        The read, the checks and the write all happen under the order file's lock (#166), so
+        two requests cannot both start from the same status.
+
+        Checks, in this order:
         1. The order exists (OrderNotFoundError, 404).
-        2. The change is in the table (InvalidStatusTransitionError, 409). This comes before
-           the role check, so a change out of delivered or cancelled is always a 409.
-        3. The user's role may make it (OrderStatusNotAllowedError, 403).
-        4. The order is theirs: an owner only for their own restaurant, a customer only for
-           their own order (OrderStatusNotAllowedError, 403). An admin may change any order.
+        2. The user may touch this order at all: an owner only for their own restaurant, a
+           customer only for their own order (OrderStatusNotAllowedError, 403). An admin may
+           touch any order. This comes before the table so that a 409 never shows the status
+           of an order the caller does not own.
+        3. The change is in the table (InvalidStatusTransitionError, 409). This includes any
+           change out of delivered or cancelled.
+        4. The user's role may make the change (OrderStatusNotAllowedError, 403).
         Returns the updated order; only its status and status_history change.
         """
-        order = self._orders.get_by_id(order_id)
+        with self._orders.locked():
+            order = self._orders.get_by_id(order_id)
 
-        allowed_roles = STATUS_TRANSITIONS.get((order.status, new_status))
-        if allowed_roles is None:
-            raise InvalidStatusTransitionError(order_id, order.status, new_status)
+            self._check_may_touch(user, order)
 
-        if user.role.value not in allowed_roles:
-            raise OrderStatusNotAllowedError(
-                f"A {user.role.value} cannot change an order to '{new_status.value}'"
-            )
+            allowed_roles = STATUS_TRANSITIONS.get((order.status, new_status))
+            if allowed_roles is None:
+                raise InvalidStatusTransitionError(order_id, order.status, new_status)
 
+            if user.role.value not in allowed_roles:
+                raise OrderStatusNotAllowedError(
+                    f"A {user.role.value} cannot change an order to '{new_status.value}'"
+                )
+
+            return self._orders.update_status(order_id, new_status, user.id)
+
+    @staticmethod
+    def _check_may_touch(user: User, order: Order) -> None:
+        """Raises OrderStatusNotAllowedError (403) if the order is not this user's to change."""
+        if user.role == UserRole.admin:
+            return
         if user.role == UserRole.restaurant_owner and order.restaurant_id != user.restaurant_id:
             raise OrderStatusNotAllowedError("You can only change orders for your own restaurant")
         if user.role == UserRole.customer and order.customer_id != user.id:
             raise OrderStatusNotAllowedError("You can only change your own orders")
         # TODO(#156/#157): a driver may only change orders on a delivery assigned to them.
         # That check belongs to the delivery workflow, which does not exist yet.
-
-        return self._orders.update_status(order_id, new_status, user.id)

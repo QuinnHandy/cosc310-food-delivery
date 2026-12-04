@@ -8,7 +8,7 @@ Editing or deactivating a menu item later never changes an order that already ex
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class OrderStatus(str, Enum):
@@ -97,3 +97,27 @@ class Order(OrderDraft):
             "Empty for orders saved before status history was added."
         ),
     )
+
+
+KITCHEN_STATUSES = frozenset({OrderStatus.accepted, OrderStatus.preparing, OrderStatus.ready_for_pickup})
+
+
+class OrderStatusUpdate(BaseModel):
+    """Request body for PATCH /orders/{order_id}/status (#147).
+
+    Owners and admins may only ask for the three kitchen steps. out_for_delivery and delivered
+    come from the delivery workflow, and cancelled comes from POST /orders/{order_id}/cancel.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: OrderStatus = Field(
+        description="The new status: 'accepted', 'preparing' or 'ready_for_pickup'."
+    )
+
+    @field_validator("status")
+    @classmethod
+    def _only_kitchen_steps(cls, value: OrderStatus) -> OrderStatus:
+        if value not in KITCHEN_STATUSES:
+            raise ValueError("status must be 'accepted', 'preparing' or 'ready_for_pickup'")
+        return value
