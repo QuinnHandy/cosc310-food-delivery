@@ -56,6 +56,8 @@ def test_all_endpoints_are_documented():
         ("GET", "/customers/me/orders"),
         ("GET", "/customers/{customer_id}/orders"),
         ("GET", "/orders/{order_id}"),
+        ("PATCH", "/orders/{order_id}/status"),
+        ("POST", "/orders/{order_id}/cancel"),
         ("GET", "/restaurants/{restaurant_id}/orders"),
     }
 
@@ -193,6 +195,8 @@ def test_public_routes_need_no_token(method, path):
         ("get", "/customers/{customer_id}/orders", {"401", "403", "404", "422", "500"}),
         ("get", "/orders/{order_id}", {"401", "403", "404", "422", "500"}),
         ("get", "/restaurants/{restaurant_id}/orders", {"401", "403", "404", "422", "500"}),
+        ("patch", "/orders/{order_id}/status", {"401", "403", "404", "409", "422", "500"}),
+        ("post", "/orders/{order_id}/cancel", {"401", "403", "404", "409", "500"}),
     ],
 )
 def test_m2_endpoints_document_expected_errors(method, path, expected):
