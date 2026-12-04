@@ -1,0 +1,12 @@
+# Frontend image: nginx serves the static pages and forwards every API call to the backend.
+FROM nginx:1.27-alpine
+
+# Where nginx forwards API calls. Compose can override it; the default is the
+# "backend" service name on the compose network.
+ENV BACKEND_URL=http://backend:8000
+
+# The nginx image runs envsubst on /etc/nginx/templates/*.template at startup.
+COPY docker/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY app/static /usr/share/nginx/html/static
+
+EXPOSE 80

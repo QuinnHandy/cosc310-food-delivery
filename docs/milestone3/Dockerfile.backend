@@ -1,0 +1,25 @@
+# Backend image: FastAPI served by uvicorn, with demo data baked in at /app/data.
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    APP_DATA_DIR=/app/data
+
+WORKDIR /app
+
+# Copy requirements alone first so the pip layer is cached until dependencies change.
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+# Starting data for the container. Kept separate from data/, which the tests use as their baseline.
+COPY demo-data ./data
+
+EXPOSE 8000
+
+# python:3.13-slim has no curl, so the check uses Python's standard library.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
+  CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"
+
+# No --reload: the container runs the code as built.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

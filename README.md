@@ -97,6 +97,8 @@ Open [http://localhost:8080](http://localhost:8080). The API docs are at [http:/
 - **Data:** orders, carts and sign-ins are kept in the `app-data` volume, so they survive `docker compose down` / `up`.
 - **Reset to the demo data:** `docker compose down -v`, then `docker compose up -d`.
 
+All release files, plus deploy, access and demo-scenario instructions for the TA, are in [`docs/milestone3/`](docs/milestone3/README.md). After changing a Dockerfile, compose file, `requirements.txt`, the nginx template or `demo-data/`, run `python scripts/sync_milestone3.py` to refresh the copies there. CI checks they match.
+
 ## Demo Accounts and Authentication
 
 The seeded users share the **demo-only** password `Password123!`. The same accounts are in `data/` (local runs and tests) and `demo-data/` (baked into the Docker image).
