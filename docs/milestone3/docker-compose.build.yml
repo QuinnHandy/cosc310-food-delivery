@@ -1,0 +1,15 @@
+# For the team only: builds the images that docker-compose.yml runs.
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+# platform is pinned to amd64 so images built on an Apple Silicon Mac still run on
+# the TA's machine (Docker Desktop on any Mac or Windows PC can run amd64 images).
+services:
+  backend:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+  frontend:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
