@@ -47,20 +47,29 @@ class OrderRepository:
 
         Its status history starts with one 'placed' entry made by the customer.
         """
-        orders = self.list_all()
-        created_at = datetime.now(timezone.utc)
-        order = Order(
-            **draft.model_dump(),
-            id=next_id(orders),
-            created_at=created_at,
-            status_history=[
-                StatusChange(
-                    status=OrderStatus.placed, changed_at=created_at, changed_by=draft.customer_id
-                )
-            ],
-        )
-        self._store.save([*orders, order])
+        with self._store.locked():
+            orders = self.list_all()
+            created_at = datetime.now(timezone.utc)
+            order = Order(
+                **draft.model_dump(),
+                id=next_id(orders),
+                created_at=created_at,
+                status_history=[
+                    StatusChange(
+                        status=OrderStatus.placed, changed_at=created_at, changed_by=draft.customer_id
+                    )
+                ],
+            )
+            self._store.save([*orders, order])
         return order
+
+    def locked(self):
+        """Holds the order file's lock across several calls (#166).
+
+        OrderService.change_status uses this so that its read, its checks and its write are
+        one step that no other request can interleave with.
+        """
+        return self._store.locked()
 
     def update_status(self, order_id: int, new_status: OrderStatus, changed_by: int) -> Order:
         """Sets the order's status, appends the change to its history, saves and returns it.
@@ -68,19 +77,20 @@ class OrderRepository:
         Does not check whether the change is allowed; OrderService does that.
         Raises OrderNotFoundError if no order has this ID.
         """
-        orders = self.list_all()
-        for index, order in enumerate(orders):
-            if order.id == order_id:
-                change = StatusChange(
-                    status=new_status, changed_at=datetime.now(timezone.utc), changed_by=changed_by
-                )
-                updated = order.model_copy(
-                    update={
-                        "status": new_status,
-                        "status_history": [*order.status_history, change],
-                    }
-                )
-                orders[index] = updated
-                self._store.save(orders)
-                return updated
+        with self._store.locked():
+            orders = self.list_all()
+            for index, order in enumerate(orders):
+                if order.id == order_id:
+                    change = StatusChange(
+                        status=new_status, changed_at=datetime.now(timezone.utc), changed_by=changed_by
+                    )
+                    updated = order.model_copy(
+                        update={
+                            "status": new_status,
+                            "status_history": [*order.status_history, change],
+                        }
+                    )
+                    orders[index] = updated
+                    self._store.save(orders)
+                    return updated
         raise OrderNotFoundError(f"Order {order_id} not found")

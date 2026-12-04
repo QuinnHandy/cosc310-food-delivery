@@ -265,3 +265,30 @@ def test_old_order_without_history_still_loads_and_can_change(env, tmp_path):
 
     updated = service.change_status(user("admin"), 1, S.accepted)
     assert [h.status for h in updated.status_history] == [S.accepted]
+
+
+# ---- ownership is checked before the table (PR #203 review) ----
+
+
+def test_customer_probing_another_customers_delivered_order_gets_403_not_409(env):
+    service, orders, users, order_in, _ = env
+    order = order_in(S.delivered)  # Alice's
+    with pytest.raises(OrderStatusNotAllowedError) as error:
+        service.change_status(users.get(5), order.id, S.cancelled)  # Bob
+    assert not isinstance(error.value, InvalidStatusTransitionError)
+    assert "'delivered'" not in str(error.value)  # the 403 does not reveal the status
+    assert orders.get_by_id(order.id) == order
+
+
+def test_owner_of_another_restaurant_gets_403_not_409_on_a_final_order(env):
+    service, _, users, order_in, _ = env
+    order = order_in(S.cancelled)  # restaurant 1
+    with pytest.raises(OrderStatusNotAllowedError):
+        service.change_status(users.get(3), order.id, S.accepted)  # owns restaurant 2
+
+
+def test_owner_of_the_right_restaurant_still_gets_409_on_a_final_order(env):
+    service, _, users, order_in, _ = env
+    order = order_in(S.delivered)  # restaurant 1
+    with pytest.raises(InvalidStatusTransitionError):
+        service.change_status(users.get(2), order.id, S.accepted)  # owns restaurant 1
