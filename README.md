@@ -300,6 +300,7 @@ GitHub Actions runs the Python test suite on pushes and pull requests using Pyth
 ## Project Documentation
 
 - [API contract](docs/api-contract.md) — Request/response models and status codes for Milestones 1 and 2.
+- [Role matrix](docs/role-matrix.md) — Which role may call each endpoint; checked against the code by `tests/  test_role_matrix.py`.
 - [Decision receipt](docs/decision-receipt.md) — Engineering decisions and milestone evidence.
 - [Provenance](docs/PROVENANCE.md) — Record of externally assisted work.
 - [Sprint documents](scrum/) — Team process and sprint notes.
