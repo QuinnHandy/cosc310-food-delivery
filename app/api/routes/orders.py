@@ -50,7 +50,7 @@ ORDER_NOT_YOURS = {
 ORDER_STATUS_CONFLICT = {
     409: {
         "model": ErrorResponse,
-        "description": "The order cannot move to that status from its current one (a step was skipped, it would go backwards, or the order is already delivered or cancelled).",
+        "description": "The order cannot move to that status from its current one (a step was skipped, it would go backwards, the order is already delivered or cancelled, or the status is not one this endpoint sets).",
         "content": {
             "application/json": {
                 "example": {
@@ -170,6 +170,6 @@ def advance_order_status(
 
     Send `{"status": "accepted"}` (or `preparing`, `ready_for_pickup`). The change is saved with the time and the user who made it, added to the order's `status_history`; nothing else on the order changes. Cancelling and the delivery steps (`out_for_delivery`, `delivered`) are not made here.
 
-    Returns `401` without a valid token, `403` for a customer, a deactivated account, or an owner changing another restaurant's order, `404` if no order has this ID, `409` if the status is not the next step from the order's current status (including any change to a `delivered` or `cancelled` order), and `422` if the ID is not an integer, the body has other fields, or the status is not one of the three above.
+    Returns `401` without a valid token, `403` for a customer, a deactivated account, or an owner changing another restaurant's order, `404` if no order has this ID, `409` if the status is not the next step from the order's current status (including any change to a `delivered` or `cancelled` order, and `placed`, `cancelled`, `out_for_delivery` or `delivered` as the new status), and `422` if the ID is not an integer, the body has other fields, or the status is not a known order status.
     """
-    return service.change_status(user, order_id, body.status)
+    return service.advance_status(user, order_id, body.status)

@@ -43,6 +43,10 @@ STATUS_TRANSITIONS: dict[tuple[OrderStatus, OrderStatus], frozenset[str]] = {
     (OrderStatus.accepted, OrderStatus.cancelled): _CANCELLERS,
 }
 
+# The statuses PATCH /orders/{id}/status may set (#147). Cancelling is a separate endpoint
+# (#148); out_for_delivery and delivered belong to the delivery workflow (#156, #157).
+ADVANCE_TARGETS = (OrderStatus.accepted, OrderStatus.preparing, OrderStatus.ready_for_pickup)
+
 
 class OrderNotAllowedError(ForbiddenError):
     """Raised when a customer asks for an order that belongs to someone else."""
@@ -123,6 +127,18 @@ class OrderService:
         if user.role == UserRole.restaurant_owner and order.restaurant_id == user.restaurant_id:
             return order
         raise OrderNotAllowedError("You do not have permission to view this order")
+
+    def advance_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
+        """Moves an order one kitchen step for PATCH /orders/{id}/status (#147).
+
+        The order must exist (404). new_status must be one of ADVANCE_TARGETS, otherwise
+        the change is refused with a 409 (InvalidStatusTransitionError) like any other
+        step that is not allowed. Everything else is decided by change_status.
+        """
+        order = self._orders.get_by_id(order_id)
+        if new_status not in ADVANCE_TARGETS:
+            raise InvalidStatusTransitionError(order_id, order.status, new_status)
+        return self.change_status(user, order_id, new_status)
 
     def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
         """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).

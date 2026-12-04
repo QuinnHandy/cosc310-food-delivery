@@ -128,6 +128,12 @@ CONFLICTS = [
     (S.out_for_delivery, "accepted"),  # already with the driver
     (S.delivered, "accepted"),  # final
     (S.cancelled, "accepted"),  # final
+    (S.placed, "placed"),  # no change
+    (S.placed, "cancelled"),  # cancelling has its own endpoint
+    (S.accepted, "cancelled"),  # cancelling has its own endpoint
+    (S.ready_for_pickup, "out_for_delivery"),  # delivery workflow
+    (S.out_for_delivery, "delivered"),  # delivery workflow
+    (S.preparing, "placed"),  # backwards
 ]
 
 
@@ -145,17 +151,33 @@ def test_a_step_that_is_not_next_is_409_and_saves_nothing(app_data, current, new
     assert stored(app_data, order.id) == order
 
 
-# ---- 422: not a status this endpoint makes ----
+# ---- 422: not an order status at all ----
 
 
-@pytest.mark.parametrize(
-    "status", ["cancelled", "out_for_delivery", "delivered", "placed", "shipped", "", None, 3]
-)
-def test_other_statuses_are_422(app_data, status):
+@pytest.mark.parametrize("status", ["shipped", "", None, 3])
+def test_unknown_statuses_are_422(app_data, status):
     order = order_in(app_data)
     response = advance(app_data, order.id, status)
     assert response.status_code == 422
     assert stored(app_data, order.id) == order
+
+
+@pytest.mark.parametrize("status", ["placed", "cancelled", "out_for_delivery", "delivered"])
+def test_statuses_this_endpoint_does_not_set_are_409_not_422(app_data, status):
+    order = order_in(app_data)
+    response = advance(app_data, order.id, status)
+    assert response.status_code == 409
+    assert response.json()["code"] == "conflict"
+    assert stored(app_data, order.id) == order
+
+
+def test_unknown_order_with_a_status_not_set_here_is_404(app_data):
+    assert advance(app_data, 99, "delivered").status_code == 404
+
+
+def test_customer_with_a_status_not_set_here_is_403(app_data):
+    order = order_in(app_data)
+    assert advance(app_data, order.id, "cancelled", "customer").status_code == 403
 
 
 def test_missing_body_is_422(app_data):
