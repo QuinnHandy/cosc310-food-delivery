@@ -201,4 +201,6 @@ class CheckoutService:
             delivery_fee=float(breakdown.delivery_fee),
             total=float(breakdown.total),
             delivery_address=delivery_address,
+            customer_name=customer.name,
+            customer_phone=customer.phone,
         )

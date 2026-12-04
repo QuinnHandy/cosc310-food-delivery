@@ -93,6 +93,8 @@ An active customer must be rechecked against stored account state. Owners may ch
 | GET | `/customers/{customer_id}/orders` | Admin | 200 | 401, 403, 404, 422 |
 | GET | `/orders/{order_id}` | Customer/owner/admin | 200 | 401, 403, 404, 422 |
 | GET | `/restaurants/{restaurant_id}/orders` | Owner/admin | 200 | 401, 403, 404, 422 |
+| PATCH | `/orders/{order_id}/status` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
+| POST | `/orders/{order_id}/cancel` | Customer/owner/admin | 200 | 401, 403, 404, 409 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -187,7 +189,9 @@ The stored cart contains **only** item IDs and quantities. Prices, availability,
 
 ### Order models
 
-`Order` / checkout response: `id: int`, `customer_id: int`, `restaurant_id: int`, `restaurant_name: str`, `delivery_address: str`, `items: list[OrderLine]`, `subtotal: float`, `delivery_fee: float`, `total: float`, `status: "placed"`, `created_at: datetime` (UTC).
+`Order` / checkout response: `id: int`, `customer_id: int`, `customer_name: str`, `customer_phone: str`, `restaurant_id: int`, `restaurant_name: str`, `delivery_address: str`, `items: list[OrderLine]`, `subtotal: float`, `delivery_fee: float`, `total: float`, `status` (`placed`, `accepted`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or `cancelled`), `status_history: list[StatusChange]`, `created_at: datetime` (UTC).
+
+Each `StatusChange` has `status`, `changed_at` (UTC) and `changed_by` (the user ID who made the change). A new order starts with one `placed` entry made by the customer; orders saved before status history existed return `[]`. `customer_name` and `customer_phone` are `""` on orders saved before they were recorded.
 
 Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `quantity: int`, and `line_total: float`. Prices and names are snapshots from **the time of checkout**, not live menu values.
 
@@ -428,6 +432,37 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 - **Errors:** 401 missing token, 403 customer, another restaurant's owner or deactivated account, 404 restaurant not found (admin only), 422 invalid ID or unknown status, 500 storage error.
 - **Rules:** An owner sees only their own restaurant's orders. A non-admin asking for an unknown restaurant gets 403, not 404, so owners cannot discover which IDs exist.
 
+#### `PATCH /orders/{order_id}/status`
+
+- **Access:** Restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; JSON body `{"status": "accepted" | "preparing" | "ready_for_pickup"}`. Any other field is rejected.
+- **Response 200:** The updated `Order`, with the new `status` and one more entry at the end of `status_history`.
+- **Errors:** 401 missing token; 403 a customer or driver, an owner for another restaurant, or a deactivated account; 404 order not found; 409 the change is not allowed from the order's current status (skipped or reversed step, or any change to `delivered` or `cancelled`), with a message naming both statuses; 422 invalid body, or a status outside the three kitchen steps (`out_for_delivery` and `delivered` come from the delivery workflow, `cancelled` from `POST /orders/{order_id}/cancel`); 500 storage error.
+- **Rules:** The checks run in this order, so a 409 never reveals the status of an order the caller cannot touch: (1) the order exists (404); (2) the caller may touch it, which is a restaurant owner for their own restaurant, or an admin (403); (3) the change is in the transition table (409); (4) the caller's role may make the change (403). Only `status` and `status_history` change. Items, prices, totals and address stay as they were at checkout.
+
+#### `POST /orders/{order_id}/cancel`
+
+- **Access:** Customer (own order only), restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; no body.
+- **Response 200:** The `Order` with `status: "cancelled"` and one more entry at the end of `status_history`. The snapshot is still returned in full by `GET /orders/{order_id}` and the order lists.
+- **Errors:** 401 missing token; 403 a deactivated account, another customer's order, or another restaurant's order; 404 order not found; 409 the order is `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or already `cancelled`, with a message naming both statuses; 500 storage error.
+- **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules.
+
+#### What an order copies and what it only references
+
+An order is a record of what happened at checkout. Order endpoints return the stored order as it is: they never look up the current menu, restaurant or customer profile to build the response.
+
+| Field | Kind | Taken from, at checkout |
+|---|---|---|
+| `restaurant_name` | Snapshot | The restaurant's name |
+| `customer_name`, `customer_phone` | Snapshot | The customer's profile |
+| `delivery_address` | Snapshot | The customer's profile delivery address |
+| `items[].name`, `items[].unit_price` | Snapshot | The current menu item |
+| `items[].quantity` | Snapshot | The cart line |
+| `items[].line_total`, `subtotal`, `delivery_fee`, `total` | Snapshot | Calculated from the prices above |
+| `id`, `created_at`, `status`, `status_history` | The order's own data | Set by the server; only `status` and `status_history` change later |
+| `customer_id`, `restaurant_id`, `items[].menu_item_id` | Reference by ID | Kept for linking and permission checks only; never used to look up display data |
+
+Item descriptions are not stored because no page shows them. If a page needs one later, add it to `OrderLine` at checkout, the same way as `name`.
+
 ## Where rules are implemented
 
 | Concern | Implementation |
@@ -440,8 +475,9 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 | Checkout revalidation and order placement | `app/services/checkout_service.py` |
 | Money calculation | `app/services/pricing.py`, using `Decimal` |
 | Order listing/ownership | `app/services/order_service.py` |
+| Order status transitions (which change, by whom) | `STATUS_TRANSITIONS` in `app/services/order_service.py`; applied by `OrderService.change_status` |
 | Domain exception-to-HTTP mapping | `app/core/errors.py` and `app/main.py` |
-| JSON persistence | `app/repositories/` |
+| JSON persistence and per-file write locks | `app/repositories/` (`JsonStore.locked()`); single process only |
 
 ## OpenAPI and testing
 
