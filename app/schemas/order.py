@@ -8,7 +8,7 @@ Editing or deactivating a menu item later never changes an order that already ex
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class OrderStatus(str, Enum):
@@ -83,3 +83,31 @@ class Order(OrderDraft):
             "Empty for orders saved before status history was added."
         ),
     )
+
+
+# The statuses a restaurant owner or admin can move an order to with PATCH /orders/{id}/status
+# (#147). Cancelling is a separate endpoint (#148); out_for_delivery and delivered belong to
+# the delivery workflow (#156, #157).
+ADVANCE_TARGETS = (OrderStatus.accepted, OrderStatus.preparing, OrderStatus.ready_for_pickup)
+
+
+class OrderStatusUpdate(BaseModel):
+    """Request body for advancing an order to its next kitchen status (#147)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: OrderStatus = Field(
+        description=(
+            "The status to move the order to: 'accepted', 'preparing' or 'ready_for_pickup'. "
+            "It must be the very next step after the order's current status."
+        ),
+        examples=["accepted"],
+    )
+
+    @field_validator("status")
+    @classmethod
+    def only_advance_targets(cls, value: OrderStatus) -> OrderStatus:
+        if value not in ADVANCE_TARGETS:
+            allowed = ", ".join(f"'{status.value}'" for status in ADVANCE_TARGETS)
+            raise ValueError(f"status must be one of {allowed}")
+        return value

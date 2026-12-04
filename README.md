@@ -196,6 +196,7 @@ Checkout takes **no request body**: the server uses the signed-in customer, save
 | GET | `/customers/me/orders` | Customer | 200 | View own orders, newest first |
 | GET | `/customers/{customer_id}/orders` | Admin | 200 | View a customer's orders, newest first |
 | GET | `/orders/{order_id}` | Customer (own order) or admin | 200 | View one order and its checkout-time snapshot |
+| PATCH | `/orders/{order_id}/status` | Restaurant owner (own restaurant) or admin | 200 | Move an order to its next kitchen status: `accepted`, `preparing`, `ready_for_pickup` |
 
 An account without orders receives `200` and an empty list (`[]`) when listing its orders. Customers cannot view other customers' orders.
 

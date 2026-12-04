@@ -93,6 +93,7 @@ An active customer must be rechecked against stored account state. Owners may ch
 | GET | `/customers/{customer_id}/orders` | Admin | 200 | 401, 403, 404, 422 |
 | GET | `/orders/{order_id}` | Customer/owner/admin | 200 | 401, 403, 404, 422 |
 | GET | `/restaurants/{restaurant_id}/orders` | Owner/admin | 200 | 401, 403, 404, 422 |
+| PATCH | `/orders/{order_id}/status` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -426,6 +427,17 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 - **Response 200:** `list[Order]` placed at that restaurant, newest first (only those with the given status if `?status=` is sent), or `[]` if none.
 - **Errors:** 401 missing token, 403 customer, another restaurant's owner or deactivated account, 404 restaurant not found (admin only), 422 invalid ID or unknown status, 500 storage error.
 - **Rules:** An owner sees only their own restaurant's orders. A non-admin asking for an unknown restaurant gets 403, not 404, so owners cannot discover which IDs exist.
+
+#### `PATCH /orders/{order_id}/status`
+
+- **Access:** Restaurant owner of the restaurant the order was placed at, or admin. **Request:** Integer `order_id`; JSON body `{"status": "accepted" | "preparing" | "ready_for_pickup"}`. No other fields are accepted.
+- **Response 200:** The updated `Order`. Only `status` and `status_history` change; a new `status_history` entry records the new status, the time (UTC) and the ID of the user who made the change.
+- **Errors:** 401 missing token, 403 customer, deactivated account, or owner of another restaurant, 404 order not found, 409 the status is not the next step from the order's current status, 422 invalid ID, missing or unknown body field, or a status other than the three above, 500 storage error.
+- **Rules:** The kitchen path is `placed` -> `accepted` -> `preparing` -> `ready_for_pickup`, one step at a time. Skipping a step, going backwards, repeating the current status, or changing a `delivered` or `cancelled` order is a `409`. `cancelled` (#148), `out_for_delivery` and `delivered` (delivery workflow) are not accepted here and give `422`. The rules come from `STATUS_TRANSITIONS` in `app/services/order_service.py`.
+
+```json
+{"detail":"Cannot change order 1 from 'placed' to 'preparing'","code":"conflict"}
+```
 
 ## Where rules are implemented
 

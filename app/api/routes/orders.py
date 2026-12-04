@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from app.api.dependencies import get_order_service, require_restaurant_access, require_role
 from app.api.openapi import NOT_ALLOWED, NOT_SIGNED_IN, RESTAURANT_NOT_FOUND, RestaurantId, data_error
 from app.schemas.common import ErrorResponse
-from app.schemas.order import Order, OrderStatus
+from app.schemas.order import Order, OrderStatus, OrderStatusUpdate
 from app.schemas.user import User
 from app.services.order_service import OrderService
 
@@ -41,6 +41,21 @@ ORDER_NOT_YOURS = {
                 "example": {
                     "detail": "You do not have permission to view this order",
                     "code": "forbidden",
+                }
+            }
+        },
+    }
+}
+
+ORDER_STATUS_CONFLICT = {
+    409: {
+        "model": ErrorResponse,
+        "description": "The order cannot move to that status from its current one (a step was skipped, it would go backwards, or the order is already delivered or cancelled).",
+        "content": {
+            "application/json": {
+                "example": {
+                    "detail": "Cannot change order 1 from 'placed' to 'preparing'",
+                    "code": "conflict",
                 }
             }
         },
@@ -131,3 +146,30 @@ def list_restaurant_orders(
     Returns `401` without a valid token, `403` for a customer, another restaurant's owner, or a deactivated account, `404` if no restaurant has this ID (admin only; other callers get `403`), and `422` if the ID is not an integer or the status is unknown.
     """
     return service.list_restaurant_orders(restaurant_id, status)
+
+
+@router.patch(
+    "/orders/{order_id}/status",
+    response_model=Order,
+    summary="Advance an order's status",
+    responses={
+        **NOT_SIGNED_IN,
+        **NOT_ALLOWED,
+        **ORDER_NOT_FOUND,
+        **ORDER_STATUS_CONFLICT,
+        **DATA_ERROR,
+    },
+)
+def advance_order_status(
+    order_id: OrderId,
+    body: OrderStatusUpdate,
+    user: User = Depends(require_role("restaurant_owner", "admin")),
+    service: OrderService = Depends(get_order_service),
+) -> Order:
+    """Moves an order one step along the kitchen path: `placed` -> `accepted` -> `preparing` -> `ready_for_pickup`. Requires an `admin` or the `restaurant_owner` of the restaurant the order was placed at.
+
+    Send `{"status": "accepted"}` (or `preparing`, `ready_for_pickup`). The change is saved with the time and the user who made it, added to the order's `status_history`; nothing else on the order changes. Cancelling and the delivery steps (`out_for_delivery`, `delivered`) are not made here.
+
+    Returns `401` without a valid token, `403` for a customer, a deactivated account, or an owner changing another restaurant's order, `404` if no order has this ID, `409` if the status is not the next step from the order's current status (including any change to a `delivered` or `cancelled` order), and `422` if the ID is not an integer, the body has other fields, or the status is not one of the three above.
+    """
+    return service.change_status(user, order_id, body.status)
