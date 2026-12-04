@@ -75,13 +75,16 @@ The frontend includes sign-in and sign-out controls. Access permissions are chec
 
 The app runs as two containers: `backend` (FastAPI) and `frontend` (nginx, which serves the pages and forwards API calls to the backend).
 
-**Team: build the images** (pinned to `linux/amd64`, so they also run on Intel/AMD machines), then export them:
+**Team: export and dry-run a release.** The images are pinned to `linux/amd64`, so they also run on Intel/AMD machines.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.build.yml build
-docker save -o backend-m3.tar cosc310-food-backend:m3
-docker save -o frontend-m3.tar cosc310-food-frontend:m3
+scripts/export-images.sh m3-release      # builds from a clean checkout of the tag -> release/*.tar + MANIFEST.txt
+scripts/dry-run-release.sh release       # the TA's steps from the .tar files, then ~30 checks across every role
 ```
+
+`export-images.sh` takes any tag, branch or SHA (e.g. `HEAD` before tagging). It never includes uncommitted changes, and `release/MANIFEST.txt` records the commit and the SHA-256 of each file for the Canvas PDF. `dry-run-release.sh` deletes the local `m3` images first, so only the `.tar` files can provide them. It then runs `docker load` and `docker compose up` in an empty folder on ports 18080/18000. It signs in as each role, places an order, changes a menu, checks permissions, restarts to confirm data survives, and cleans up. Add `--keep` to leave it running. CI runs both scripts on every push (`docker-dry-run` job).
+
+To build without exporting: `docker compose -f docker-compose.yml -f docker-compose.build.yml build`.
 
 **TA: load and start** (no build or Python install needed). Download `backend-m3.tar`, `frontend-m3.tar` and `docker-compose.yml` from the `m3-release` GitHub Release into one folder, then run these commands in that folder:
 
@@ -109,6 +112,8 @@ The seeded users in `data/users.json` share the **demo-only** password `Password
 | `alice@foodapp.test` | `customer` | Active customer with a delivery address |
 | `bob@foodapp.test` | `customer` | Active customer with a delivery address |
 | `carol@foodapp.test` | `customer` | Deactivated account; useful for testing rejected access |
+| `driver1@foodapp.test` | `driver` | Active delivery driver |
+| `driver2@foodapp.test` | `driver` | Active delivery driver |
 
 You can sign in through the `/account` page or use the API:
 
