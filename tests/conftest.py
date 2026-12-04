@@ -6,6 +6,7 @@ inside a temporary directory rather than committed data/.
 
 import pytest
 from app_data_helpers import app_data  # noqa: F401
+from data_guard import committed_data_guard  # noqa: F401  (session guard, #180)
 
 
 @pytest.fixture
