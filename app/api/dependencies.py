@@ -9,6 +9,7 @@ from app.api.openapi import RestaurantId
 from app.core.config import settings
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.repositories.cart_repository import CartRepository
+from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.menu_repository import MenuRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.restaurant_repository import RestaurantRepository
@@ -19,6 +20,7 @@ from app.services.auth_service import AuthService
 from app.services.cart_service import CartService
 from app.services.checkout_service import CheckoutService
 from app.services.customer_service import CustomerService
+from app.services.delivery_service import DeliveryService
 from app.services.menu_service import MenuService
 from app.services.order_service import OrderService
 from app.services.restaurant_service import RestaurantService
@@ -56,6 +58,10 @@ def get_cart_repository() -> CartRepository:
 
 def get_order_repository() -> OrderRepository:
     return OrderRepository(settings.data_dir / "orders.json")
+
+
+def get_delivery_repository() -> DeliveryRepository:
+    return DeliveryRepository(settings.data_dir / "deliveries.json")
 
 
 # --- Services -------------------------------------------------------------------------------
@@ -115,8 +121,18 @@ def get_order_service(
     order_repository: OrderRepository = Depends(get_order_repository),
     customer_service: CustomerService = Depends(get_customer_service),
     restaurant_service: RestaurantService = Depends(get_restaurant_service),
+    delivery_repository: DeliveryRepository = Depends(get_delivery_repository),
 ) -> OrderService:
-    return OrderService(order_repository, customer_service, restaurant_service)
+    return OrderService(order_repository, customer_service, restaurant_service, delivery_repository)
+
+
+def get_delivery_service(
+    delivery_repository: DeliveryRepository = Depends(get_delivery_repository),
+    order_repository: OrderRepository = Depends(get_order_repository),
+    order_service: OrderService = Depends(get_order_service),
+    user_repository: UserRepository = Depends(get_user_repository),
+) -> DeliveryService:
+    return DeliveryService(delivery_repository, order_repository, order_service, user_repository)
 
 
 # --- Authentication and roles ---------------------------------------------------------------

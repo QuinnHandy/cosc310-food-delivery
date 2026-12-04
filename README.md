@@ -154,7 +154,7 @@ Successful sign-in returns a JSON object containing `token`, `user_id`, and `rol
 
 ## API Endpoints
 
-The application has **29 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
+The application has **35 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
 
 **Access key:** Public = no token required; Customer = signed-in active customer; Owner/admin = a restaurant owner with permission for that restaurant, or an administrator; Admin = administrator only.
 
@@ -222,6 +222,19 @@ Checkout takes **no request body**: the server uses the signed-in customer, save
 
 An account without orders receives `200` and an empty list (`[]`) when listing its orders. Customers cannot view other customers' orders.
 
+### Deliveries
+
+| Method | Path | Access | Success | Purpose |
+|---|---|---|---|---|
+| POST | `/orders/{order_id}/delivery` | Owner (own restaurant) or admin | 201 | Create a delivery for a `ready_for_pickup` order |
+| GET | `/orders/{order_id}/delivery` | Order's customer, owner, assigned driver or admin | 200 | View the order's delivery |
+| GET | `/deliveries/me` | Driver | 200 | List the deliveries assigned to me, newest first |
+| GET | `/deliveries/{delivery_id}` | Order's customer, owner, assigned driver or admin | 200 | View one delivery |
+| PATCH | `/deliveries/{delivery_id}/driver` | Owner (own restaurant) or admin | 200 | Assign or reassign an active driver |
+| PATCH | `/deliveries/{delivery_id}/status` | Assigned driver or admin | 200 | Mark the delivery `picked_up` or `delivered` |
+
+Delivery flow: the owner marks the order `ready_for_pickup`, creates its delivery and assigns a driver (`driver1@foodapp.test` or `driver2@foodapp.test`). The driver sends `{"status": "picked_up"}`, which moves the order to `out_for_delivery`, then `{"status": "delivered"}`, which moves the order to `delivered`. Both order changes go through the same transition rules as `PATCH /orders/{order_id}/status`.
+
 ## Business Rules and Where They Are Enforced
 
 - **HTTP requests and permissions:** `app/api/routes/` defines the routes. `app/api/dependencies.py` authenticates bearer tokens through `get_current_user` and enforces roles using `require_role` and `require_restaurant_access`.
@@ -230,6 +243,7 @@ An account without orders receives `200` and an empty list (`[]`) when listing i
 - **Cart rules:** `app/services/cart_service.py` allows items from only one restaurant per cart and quantities of 1–20 per item. The stored cart contains item IDs and quantities, not fixed prices.
 - **Pricing:** `app/services/pricing.py` calculates line totals, subtotals, and the delivery fee using `Decimal`. The default fee is **$4.99** for a nonempty cart, configured in `app/core/config.py`.
 - **Checkout:** `app/services/checkout_service.py` requires a delivery address, rechecks every item's availability and current price, and creates the order only after validation passes. Unavailable or deactivated items prevent checkout; the cart is preserved when validation fails. If saving the order fails the customer gets the standard `500` error body and keeps their cart; if the order is saved but the cart cannot be closed, the response is still `201` with an `X-Cart-Warning: not-closed` header (#164).
+- **Deliveries:** `app/services/delivery_service.py` holds the delivery rules (#153–#157). It saves the delivery first and then moves the order through `OrderService.change_status`; if the order cannot be saved, it puts the delivery back. A driver may only change an order whose delivery is assigned to them.
 - **Orders:** Placed orders store item names, quantities, prices, delivery address, and totals as a historical snapshot. Later restaurant or menu edits do not change them.
 - **Persistence:** `app/repositories/` loads and saves the JSON records. Services use repositories rather than accessing JSON files directly.
 

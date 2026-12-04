@@ -19,11 +19,11 @@ This contract describes the implemented API as of Milestone 2. It must agree wit
 | Status | Meaning |
 |---|---|
 | `200` | Successful read, update, or action |
-| `201` | Resource created (restaurant, menu item, customer, or order) |
+| `201` | Resource created (restaurant, menu item, customer, order, or delivery) |
 | `204` | Successful menu-item deactivation; **no response body** |
 | `401` | Missing/invalid bearer token or incorrect login credentials |
 | `403` | Signed-in user lacks access, or the account is deactivated |
-| `404` | Requested restaurant, menu item, customer, cart line, or order does not exist |
+| `404` | Requested restaurant, menu item, customer, cart line, order, or delivery does not exist |
 | `409` | Conflict, such as duplicate email, unavailable item, mixed-restaurant cart, empty checkout, or an already-deactivated account |
 | `422` | Invalid request data, or an application business-rule validation error |
 | `500` | Stored application data cannot be accessed |
@@ -57,6 +57,9 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 | Admin | Signed-in, active administrator |
 | Owner/admin | Active restaurant owner or administrator; owner must own the restaurant identified by the path when one is specified |
 | Customer/owner/admin | Active customer (own orders only), active restaurant owner (orders placed at their own restaurant only) or active administrator (any order) |
+| Driver | Signed-in, active driver |
+| Delivery viewers | The order's customer, the owner of the order's restaurant, the assigned driver, or an administrator |
+| Assigned driver/admin | The driver assigned to that delivery, or an administrator |
 
 An active customer must be rechecked against stored account state. Owners may change only their restaurant, enforced by `require_restaurant_access` in `app/api/dependencies.py`. For restaurant-specific write operations, a non-admin user without ownership gets 403 even if the restaurant ID does not exist.
 
@@ -95,6 +98,12 @@ An active customer must be rechecked against stored account state. Owners may ch
 | GET | `/restaurants/{restaurant_id}/orders` | Owner/admin | 200 | 401, 403, 404, 422 |
 | PATCH | `/orders/{order_id}/status` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
 | POST | `/orders/{order_id}/cancel` | Customer/owner/admin | 200 | 401, 403, 404, 409 |
+| POST | `/orders/{order_id}/delivery` | Owner/admin | 201 | 401, 403, 404, 409, 422 |
+| GET | `/orders/{order_id}/delivery` | Delivery viewers | 200 | 401, 403, 404, 422 |
+| GET | `/deliveries/me` | Driver | 200 | 401, 403 |
+| GET | `/deliveries/{delivery_id}` | Delivery viewers | 200 | 401, 403, 404, 422 |
+| PATCH | `/deliveries/{delivery_id}/driver` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
+| PATCH | `/deliveries/{delivery_id}/status` | Assigned driver/admin | 200 | 401, 403, 404, 409, 422 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -210,6 +219,24 @@ Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `qua
   "total": 35.99,
   "status": "placed",
   "created_at": "2026-11-20T09:00:00Z"
+}
+```
+
+### Delivery models
+
+`Delivery`: `id: int`, `order_id: int`, `driver_id: int | null` (null until assigned), `status` (`created`, `assigned`, `picked_up`, `delivered` or `cancelled`), `delivery_address: str` (copied from the order snapshot when the delivery is created), `created_at` and `updated_at` (UTC). Stored in `deliveries.json`. An order has at most one active (`created`, `assigned` or `picked_up`) delivery.
+
+`DriverAssignment` (request): `driver_id: int`, an active user with the `driver` role. `DeliveryStatusUpdate` (request): `status`, one of the delivery statuses; only `picked_up` and `delivered` are accepted as steps.
+
+```json
+{
+  "id": 1,
+  "order_id": 5,
+  "driver_id": 7,
+  "status": "picked_up",
+  "delivery_address": "123 Main St, Kelowna, BC",
+  "created_at": "2026-12-04T18:00:00Z",
+  "updated_at": "2026-12-04T18:20:00Z"
 }
 ```
 
@@ -446,6 +473,43 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 - **Errors:** 401 missing token; 403 a deactivated account, another customer's order, or another restaurant's order; 404 order not found; 409 the order is `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or already `cancelled`, with a message naming both statuses; 500 storage error.
 - **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules.
 
+### Deliveries
+
+A delivery moves `created` → `assigned` → `picked_up` → `delivered`. Picking up moves the order from `ready_for_pickup` to `out_for_delivery`, and delivering moves it to `delivered`. Both order changes go through `OrderService.change_status`, so they follow the same transition table as every other order change and appear in the order's `status_history` with the driver's (or admin's) user ID. All delivery endpoints check, in order: the record exists (404), the caller may act on it (403), the step is allowed from the current status (409), the request makes sense (422). So a 409 never reveals the status of a delivery the caller cannot touch.
+
+#### `POST /orders/{order_id}/delivery`
+
+- **Access:** Restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; no body.
+- **Response 201:** The new `Delivery` with `status: "created"`, `driver_id: null` and the order snapshot's `delivery_address`.
+- **Errors:** 401 missing token; 403 a customer or driver, another restaurant's owner, or a deactivated account; 404 order not found; 409 the order is not `ready_for_pickup`, or it already has an active delivery; 422 the order has no delivery address, or invalid ID; 500 storage error.
+- **Rules:** The address comes from the order, never from the customer's current profile. A finished (`delivered` or `cancelled`) delivery does not block a new one.
+
+#### `PATCH /deliveries/{delivery_id}/driver`
+
+- **Access:** Restaurant owner (the order's restaurant only) or admin. **Request:** Integer `delivery_id`; JSON body `{"driver_id": 7}`.
+- **Response 200:** The `Delivery` with the new `driver_id` and `status: "assigned"`.
+- **Errors:** 401 missing token; 403 a customer or driver, another restaurant's owner, or a deactivated account; 404 delivery not found; 409 the delivery is `picked_up`, `delivered` or `cancelled`; 422 `driver_id` is not an active driver (unknown user, another role, or deactivated), or invalid body; 500 storage error.
+- **Rules:** Reassigning an `assigned` delivery replaces the driver. The order does not change.
+
+#### `GET /deliveries/{delivery_id}` and `GET /orders/{order_id}/delivery`
+
+- **Access:** The order's customer, the owner of the order's restaurant, the assigned driver, or admin. **Request:** Integer ID; no body.
+- **Response 200:** One `Delivery`. For an order, the newest delivery: the active one, or the last finished one.
+- **Errors:** 401 missing token; 403 anyone else, or a deactivated account; 404 delivery or order not found, or the order has never had a delivery; 422 invalid ID; 500 storage error.
+
+#### `GET /deliveries/me`
+
+- **Access:** Driver. **Request:** No body; driver from token.
+- **Response 200:** `list[Delivery]` assigned to the signed-in driver, newest first, including finished ones. Returns `[]` if there are none.
+- **Errors:** 401 missing token, 403 other roles or deactivated account, 500 storage error.
+
+#### `PATCH /deliveries/{delivery_id}/status`
+
+- **Access:** The assigned driver, or admin. **Request:** Integer `delivery_id`; JSON body `{"status": "picked_up" | "delivered"}`.
+- **Response 200:** The updated `Delivery`. The order has moved to `out_for_delivery` (pickup) or `delivered`.
+- **Errors:** 401 missing token; 403 a customer, owner, a driver who is not assigned, or a deactivated account; 404 delivery not found; 409 any step other than `assigned` → `picked_up` or `picked_up` → `delivered` (for example `created` → `delivered`), with a message naming both statuses; 422 unknown status; 500 storage error.
+- **Rules:** The delivery is saved first and the order second, so an order is never `out_for_delivery` without a picked-up delivery. If the order cannot be saved (or `change_status` refuses it), the delivery is saved back as it was and the error is returned, so both stay in their previous state. The order's items, prices, totals and address never change. A driver cannot call `PATCH /orders/{order_id}/status`; `OrderService.change_status` also lets a driver touch only an order whose (not cancelled) delivery is assigned to them.
+
 #### What an order copies and what it only references
 
 An order is a record of what happened at checkout. Order endpoints return the stored order as it is: they never look up the current menu, restaurant or customer profile to build the response.
@@ -476,6 +540,7 @@ Item descriptions are not stored because no page shows them. If a page needs one
 | Money calculation | `app/services/pricing.py`, using `Decimal` |
 | Order listing/ownership | `app/services/order_service.py` |
 | Order status transitions (which change, by whom) | `STATUS_TRANSITIONS` in `app/services/order_service.py`; applied by `OrderService.change_status` |
+| Delivery creation, assignment, visibility and progress | `DELIVERY_TRANSITIONS` and `DeliveryService` in `app/services/delivery_service.py`; order changes go through `OrderService.change_status` |
 | Domain exception-to-HTTP mapping | `app/core/errors.py` and `app/main.py` |
 | JSON persistence and per-file write locks | `app/repositories/` (`JsonStore.locked()`); single process only |
 

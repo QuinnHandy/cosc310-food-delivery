@@ -2,7 +2,9 @@
 status. Does no file access of its own."""
 
 from app.core.errors import ConflictError, ForbiddenError
+from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.order_repository import OrderNotFoundError, OrderRepository
+from app.schemas.delivery import DeliveryStatus
 from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.customer_service import CustomerService
@@ -27,8 +29,8 @@ from app.services.restaurant_service import RestaurantService
 #
 # Any pair not listed is refused with a 409, including skipping a step, going backwards and
 # leaving delivered or cancelled (both final). Roles are plain strings that match
-# UserRole values. "driver" is not a UserRole yet (#151), so it is written as a string here
-# and this table does not depend on #151 being merged.
+# UserRole values. A driver may only make these changes on an order whose delivery is
+# assigned to them (checked in _check_may_touch).
 _OWNER_OR_ADMIN = frozenset({"restaurant_owner", "admin"})
 _DRIVER_OR_ADMIN = frozenset({"driver", "admin"})
 _CANCELLERS = frozenset({"customer", "restaurant_owner", "admin"})
@@ -75,10 +77,14 @@ class OrderService:
         order_repository: OrderRepository,
         customer_service: CustomerService,
         restaurant_service: RestaurantService,
+        delivery_repository: DeliveryRepository | None = None,
     ) -> None:
         self._orders = order_repository
         self._customers = customer_service
         self._restaurants = restaurant_service
+        # Needed only to check which orders a driver may touch. Without it, drivers may
+        # touch no orders at all.
+        self._deliveries = delivery_repository
 
     def list_my_orders(self, user: User) -> list[Order]:
         """The signed-in customer's orders, newest first. An empty list if they have none."""
@@ -133,8 +139,8 @@ class OrderService:
         Checks, in this order:
         1. The order exists (OrderNotFoundError, 404).
         2. The user may touch this order at all: an owner only for their own restaurant, a
-           customer only for their own order (OrderStatusNotAllowedError, 403). An admin may
-           touch any order. This comes before the table so that a 409 never shows the status
+           customer only for their own order, a driver only an order whose delivery is
+           assigned to them (OrderStatusNotAllowedError, 403). An admin may touch any order. This comes before the table so that a 409 never shows the status
            of an order the caller does not own.
         3. The change is in the table (InvalidStatusTransitionError, 409). This includes any
            change out of delivered or cancelled.
@@ -157,8 +163,7 @@ class OrderService:
 
             return self._orders.update_status(order_id, new_status, user.id)
 
-    @staticmethod
-    def _check_may_touch(user: User, order: Order) -> None:
+    def _check_may_touch(self, user: User, order: Order) -> None:
         """Raises OrderStatusNotAllowedError (403) if the order is not this user's to change."""
         if user.role == UserRole.admin:
             return
@@ -166,5 +171,20 @@ class OrderService:
             raise OrderStatusNotAllowedError("You can only change orders for your own restaurant")
         if user.role == UserRole.customer and order.customer_id != user.id:
             raise OrderStatusNotAllowedError("You can only change your own orders")
-        # TODO(#156/#157): a driver may only change orders on a delivery assigned to them.
-        # That check belongs to the delivery workflow, which does not exist yet.
+        if user.role == UserRole.driver and not self._is_drivers_order(user, order):
+            raise OrderStatusNotAllowedError(
+                "You can only change orders on a delivery assigned to you"
+            )
+
+    def _is_drivers_order(self, user: User, order: Order) -> bool:
+        """True if a delivery for this order that is not cancelled is assigned to this driver.
+
+        A delivered delivery still counts, because DeliveryService saves the delivery before
+        it moves the order (#156, #157).
+        """
+        if self._deliveries is None:
+            return False
+        return any(
+            delivery.order_id == order.id and delivery.status != DeliveryStatus.cancelled
+            for delivery in self._deliveries.list_by_driver(user.id)
+        )

@@ -59,6 +59,12 @@ def test_all_endpoints_are_documented():
         ("PATCH", "/orders/{order_id}/status"),
         ("POST", "/orders/{order_id}/cancel"),
         ("GET", "/restaurants/{restaurant_id}/orders"),
+        ("POST", "/orders/{order_id}/delivery"),
+        ("GET", "/orders/{order_id}/delivery"),
+        ("GET", "/deliveries/me"),
+        ("GET", "/deliveries/{delivery_id}"),
+        ("PATCH", "/deliveries/{delivery_id}/driver"),
+        ("PATCH", "/deliveries/{delivery_id}/status"),
     }
 
 
@@ -197,6 +203,12 @@ def test_public_routes_need_no_token(method, path):
         ("get", "/restaurants/{restaurant_id}/orders", {"401", "403", "404", "422", "500"}),
         ("patch", "/orders/{order_id}/status", {"401", "403", "404", "409", "422", "500"}),
         ("post", "/orders/{order_id}/cancel", {"401", "403", "404", "409", "500"}),
+        ("post", "/orders/{order_id}/delivery", {"201", "401", "403", "404", "409", "422", "500"}),
+        ("get", "/orders/{order_id}/delivery", {"401", "403", "404", "422", "500"}),
+        ("get", "/deliveries/me", {"401", "403", "500"}),
+        ("get", "/deliveries/{delivery_id}", {"401", "403", "404", "422", "500"}),
+        ("patch", "/deliveries/{delivery_id}/driver", {"401", "403", "404", "409", "422", "500"}),
+        ("patch", "/deliveries/{delivery_id}/status", {"401", "403", "404", "409", "422", "500"}),
     ],
 )
 def test_m2_endpoints_document_expected_errors(method, path, expected):
@@ -230,6 +242,9 @@ def test_domain_errors_use_standard_response_model(method, path, operation):
         "Order",
         "OrderLine",
         "MenuItemUpdate",
+        "Delivery",
+        "DriverAssignment",
+        "DeliveryStatusUpdate",
     ],
 )
 def test_m2_schema_fields_have_descriptions(name):
