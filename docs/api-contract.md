@@ -56,7 +56,7 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 | Customer | Signed-in, active customer |
 | Admin | Signed-in, active administrator |
 | Owner/admin | Active restaurant owner or administrator; owner must own the restaurant identified by the path when one is specified |
-| Customer/admin | Active customer (own orders only) or active administrator (any order) |
+| Customer/owner/admin | Active customer (own orders only), active restaurant owner (orders placed at their own restaurant only) or active administrator (any order) |
 
 An active customer must be rechecked against stored account state. Owners may change only their restaurant, enforced by `require_restaurant_access` in `app/api/dependencies.py`. For restaurant-specific write operations, a non-admin user without ownership gets 403 even if the restaurant ID does not exist.
 
@@ -91,7 +91,8 @@ An active customer must be rechecked against stored account state. Owners may ch
 | POST | `/checkout` | Customer | 201 | 401, 403, 409, 422 |
 | GET | `/customers/me/orders` | Customer | 200 | 401, 403 |
 | GET | `/customers/{customer_id}/orders` | Admin | 200 | 401, 403, 404, 422 |
-| GET | `/orders/{order_id}` | Customer/admin | 200 | 401, 403, 404, 422 |
+| GET | `/orders/{order_id}` | Customer/owner/admin | 200 | 401, 403, 404, 422 |
+| GET | `/restaurants/{restaurant_id}/orders` | Owner/admin | 200 | 401, 403, 404, 422 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -414,10 +415,17 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 
 #### `GET /orders/{order_id}`
 
-- **Access:** Customer/admin. **Request:** Integer `order_id`; no body.
+- **Access:** Customer, restaurant owner or admin. **Request:** Integer `order_id`; no body.
 - **Response 200:** A single `Order` snapshot.
-- **Errors:** 401 missing token, 403 restaurant owner/deactivated account/customer asking for another customer's order, 404 order not found, 422 invalid ID, 500 storage error.
-- **Rules:** Customers can retrieve only their own orders. Admins can retrieve any order, including those of deactivated customers. An existing order never reprices when a menu item is edited.
+- **Errors:** 401 missing token, 403 deactivated account, customer asking for another customer's order, or owner asking for another restaurant's order, 404 order not found, 422 invalid ID, 500 storage error.
+- **Rules:** Customers can retrieve only their own orders. A restaurant owner can retrieve any order placed at their own restaurant. Admins can retrieve any order, including those of deactivated customers. An existing order never reprices when a menu item is edited.
+
+#### `GET /restaurants/{restaurant_id}/orders`
+
+- **Access:** Admin, or the restaurant owner of this restaurant. **Request:** Integer `restaurant_id`; optional query `?status=` (`placed`, `accepted`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or `cancelled`); no body.
+- **Response 200:** `list[Order]` placed at that restaurant, newest first (only those with the given status if `?status=` is sent), or `[]` if none.
+- **Errors:** 401 missing token, 403 customer, another restaurant's owner or deactivated account, 404 restaurant not found (admin only), 422 invalid ID or unknown status, 500 storage error.
+- **Rules:** An owner sees only their own restaurant's orders. A non-admin asking for an unknown restaurant gets 403, not 404, so owners cannot discover which IDs exist.
 
 ## Where rules are implemented
 

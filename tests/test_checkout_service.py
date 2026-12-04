@@ -105,6 +105,13 @@ def test_checkout_creates_an_order_snapshot(env):
     assert env["orders"].get_by_id(order.id) == order  # it was really saved
 
 
+def test_checkout_order_starts_with_one_placed_history_entry(env):
+    fill_cart(env, (1, 1))
+    order = env["checkout"].checkout(env["alice"])
+    assert [(h.status.value, h.changed_by) for h in order.status_history] == [("placed", 4)]
+    assert order.status_history[0].changed_at == order.created_at
+
+
 def test_cart_is_checked_out_and_next_cart_is_new_and_empty(env):
     fill_cart(env, (1, 1))
     old_cart_id = env["cart_service"].get_cart(env["alice"]).id

@@ -79,6 +79,19 @@ def test_list_for_customer_returns_only_their_orders_newest_first(order_file):
     assert [order.id for order in repo.list_for_customer(5)] == [2]
 
 
+def test_list_for_restaurant_returns_only_its_orders_newest_first(order_file):
+    repo = OrderRepository(order_file)
+    repo.add(make_draft(restaurant_id=1))
+    repo.add(make_draft(restaurant_id=2))
+    repo.add(make_draft(restaurant_id=1))
+    assert [order.id for order in repo.list_for_restaurant(1)] == [3, 1]
+    assert [order.id for order in repo.list_for_restaurant(2)] == [2]
+
+
+def test_list_for_restaurant_is_empty_when_it_has_no_orders(order_file):
+    assert OrderRepository(order_file).list_for_restaurant(1) == []
+
+
 def test_ids_are_not_reused(order_file):
     repo = OrderRepository(order_file)
     repo.add(make_draft())
@@ -143,6 +156,25 @@ def test_invalid_file_raises_data_access_error(order_file, content):
 def test_valid_stored_order_loads(order_file):
     order_file.write_text(json.dumps([VALID_ORDER]))
     assert OrderRepository(order_file).get_by_id(1).customer_id == 4
+
+
+def test_order_saved_before_status_history_loads_with_empty_history(order_file):
+    assert "status_history" not in VALID_ORDER
+    order_file.write_text(json.dumps([VALID_ORDER]))
+    assert OrderRepository(order_file).get_by_id(1).status_history == []
+
+
+@pytest.mark.parametrize("status", [s.value for s in OrderStatus])
+def test_every_status_loads_from_file(order_file, status):
+    order_file.write_text(json.dumps([{**VALID_ORDER, "status": status}]))
+    assert OrderRepository(order_file).get_by_id(1).status == OrderStatus(status)
+
+
+def test_new_order_history_survives_reload(order_file):
+    saved = OrderRepository(order_file).add(make_draft())
+    loaded = OrderRepository(order_file).get_by_id(saved.id)
+    assert [(h.status, h.changed_by) for h in loaded.status_history] == [(OrderStatus.placed, 4)]
+    assert loaded.status_history == saved.status_history
 
 
 def test_committed_orders_file_is_valid_and_starts_empty():

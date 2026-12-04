@@ -114,8 +114,9 @@ def get_checkout_service(
 def get_order_service(
     order_repository: OrderRepository = Depends(get_order_repository),
     customer_service: CustomerService = Depends(get_customer_service),
+    restaurant_service: RestaurantService = Depends(get_restaurant_service),
 ) -> OrderService:
-    return OrderService(order_repository, customer_service)
+    return OrderService(order_repository, customer_service, restaurant_service)
 
 
 # --- Authentication and roles ---------------------------------------------------------------
