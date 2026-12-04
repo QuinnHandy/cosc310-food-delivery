@@ -13,3 +13,5 @@ scrum
 # Runtime files: the image must start with no sessions or carts.
 data/sessions.json
 data/carts.json
+# Exported .tar files (scripts/export-images.sh)
+release

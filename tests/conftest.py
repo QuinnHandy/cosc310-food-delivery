@@ -54,3 +54,8 @@ def admin_headers(app_data):
 def deactivated_customer_headers(app_data):
     """Session headers for Carol, a deactivated customer."""
     return app_data.headers["deactivated"]
+
+@pytest.fixture
+def driver_headers(app_data):
+    """Authorization headers for an active driver."""
+    return app_data.headers["driver1"]
