@@ -70,10 +70,10 @@ Dates are the day the PR was merged into `main` (Pacific time, from GitHub), exc
 | Pending (PR #111) | M2 provenance-record update (#111) | PR pending (#111) | AI-ASSISTED | ChatGPT (chat) | Timo Clement | AI assisted and formatted the M2 provenance update from existing records and GitHub PR evidence; Timo reviews and confirms team entries | Markdown table structure checked; PR review and member confirmation pending |
 | Pending (#151) | Driver role, demo accounts and authentication tests (#151) | Commit `aeae9a4` | AI-ASSISTED | ChatGPT (chat) | Timo Clement | AI drafted the driver role changes, seed data generation, test fixtures and authentication tests | GitHub Actions passed; peer review pending |
 | Pending (#152) | Delivery model, repository and persistence tests (#152) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | AI assisted with the delivery schema, JSON repository implementation, documentation comments and repository tests using existing architecture | Delivery repository tests and full pytest suite passed locally; peer review pending |
-| Pending (#161) | Report order counts by status, tests, and API contract (#161) | PR for #161 | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the route, service, response model, and tests from the #161 issue; pytest passed successfully; reviewed by TODO (reviewer) |
-
-
-
+| 2026-12-04 | Clean errors when checkout storage fails (#164) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the service change, route change, tests and docs from the (#164) acceptance criteria | fake order repository and failing cart close through the API; real unwritable order file; All pytest checks pass 1149 passed; reviewed by Quinn Handy|
+| 2026-12-04 | Guard committed data in tests (#180) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the session fixture that hashes `data/*.json` before and after the run, and the tests for it, from the (#180) issue | Pytest runs successfully; reviewed by Quinn Handy |
+| 2026-12-04 | Audit endpoint roles: role matrix (`docs/role-matrix.md`) and `tests/test_role_matrix.py` (#168) | PR for (#168) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Role matrix and the parametrized tests from the (#168) issue; the test reads the matrix and checks it against the code | `tests/test_role_matrix.py`; Pytest checks passed; reviewed by Quinn Handy |
+| 2026-12-04 | Report order counts by status, tests, and API contract (#161) | PR for (#161) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the route and tests from the (#161) issue; All 1175 tests passed successfully; reviewed by Quinn Handy |
 ## How to add an entry
 
 1. Add a row in the same PR when practical. Missing historical M2 entries are consolidated under #111.
