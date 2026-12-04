@@ -226,3 +226,6 @@ data/carts.json
 
 # Docker image exports (docker save); uploaded to the release, never committed
 *.tar
+
+# Output of scripts/export-images.sh (#195)
+release/
