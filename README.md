@@ -109,6 +109,8 @@ The seeded users in `data/users.json` share the **demo-only** password `Password
 | `alice@foodapp.test` | `customer` | Active customer with a delivery address |
 | `bob@foodapp.test` | `customer` | Active customer with a delivery address |
 | `carol@foodapp.test` | `customer` | Deactivated account; useful for testing rejected access |
+| `driver1@foodapp.test` | `driver` | Active delivery driver |
+| `driver2@foodapp.test` | `driver` | Active delivery driver |
 
 You can sign in through the `/account` page or use the API:
 
