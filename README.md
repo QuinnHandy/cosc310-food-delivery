@@ -133,7 +133,7 @@ Successful sign-in returns a JSON object containing `token`, `user_id`, and `rol
 
 ## API Endpoints
 
-The application has **29 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
+The application has **30 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
 
 **Access key:** Public = no token required; Customer = signed-in active customer; Owner/admin = a restaurant owner with permission for that restaurant, or an administrator; Admin = administrator only.
 
@@ -200,6 +200,12 @@ Checkout takes **no request body**: the server uses the signed-in customer, save
 | POST | `/orders/{order_id}/cancel` | Customer (own order), owner (own restaurant) or admin | 200 | Cancel an order while it is `placed` or `accepted` |
 
 An account without orders receives `200` and an empty list (`[]`) when listing its orders. Customers cannot view other customers' orders.
+
+### Reports
+
+| Method | Path | Access | Success | Purpose |
+|---|---|---|---|---|
+| GET | `/reports/order-status-counts` | Admin | 200 | Count the orders in each status; every status is listed, with `0` when no order has it |
 
 ## Business Rules and Where They Are Enforced
 
