@@ -164,6 +164,20 @@ def test_order_saved_before_status_history_loads_with_empty_history(order_file):
     assert OrderRepository(order_file).get_by_id(1).status_history == []
 
 
+def test_order_saved_before_customer_fields_loads_with_empty_defaults(order_file):
+    assert "customer_name" not in VALID_ORDER and "customer_phone" not in VALID_ORDER
+    order_file.write_text(json.dumps([VALID_ORDER]))
+    order = OrderRepository(order_file).get_by_id(1)
+    assert (order.customer_name, order.customer_phone) == ("", "")
+
+
+def test_customer_name_and_phone_survive_a_reload(order_file):
+    draft = make_draft().model_copy(update={"customer_name": "Alice Smith", "customer_phone": "250-555-0101"})
+    saved = OrderRepository(order_file).add(draft)
+    loaded = OrderRepository(order_file).get_by_id(saved.id)
+    assert (loaded.customer_name, loaded.customer_phone) == ("Alice Smith", "250-555-0101")
+
+
 @pytest.mark.parametrize("status", [s.value for s in OrderStatus])
 def test_every_status_loads_from_file(order_file, status):
     order_file.write_text(json.dumps([{**VALID_ORDER, "status": status}]))

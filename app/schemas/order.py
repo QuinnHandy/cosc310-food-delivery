@@ -57,6 +57,20 @@ class OrderDraft(BaseModel):
     delivery_address: str = Field(
         default="", description="Customer's delivery address at checkout."
     )
+    customer_name: str = Field(
+        default="",
+        description=(
+            "Customer's name at checkout (#163), so restaurant and driver pages can show who the "
+            "order is for without looking up the profile. Empty for orders saved before this field."
+        ),
+    )
+    customer_phone: str = Field(
+        default="",
+        description=(
+            "Customer's phone number at checkout (#163), for the driver. Empty if the customer "
+            "had none, and for orders saved before this field."
+        ),
+    )
 
 
 class StatusChange(BaseModel):
