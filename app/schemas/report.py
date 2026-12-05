@@ -1,4 +1,4 @@
-"""Response models for the admin reports (#161, #159)."""
+"""Response models for the admin reports (#161, #159, #160)."""
 
 from pydantic import BaseModel, Field
 
@@ -51,4 +51,25 @@ class RestaurantRevenue(BaseModel):
             "The delivery fee is not counted."
         ),
         examples=[112.5],
+    )
+
+
+class TopItem(BaseModel):
+    """One menu item's total quantity, for GET /reports/top-items (#160)."""
+
+    menu_item_id: int = Field(description="ID of the menu item, as saved on the order lines.", examples=[1])
+    name: str = Field(
+        description=(
+            "The item's name from the order snapshot: the name on its most recent non-cancelled "
+            "order, so a rename or deactivation never changes or hides it."
+        ),
+        examples=["Kung Pao Chicken"],
+    )
+    restaurant_id: int = Field(description="ID of the restaurant the item was ordered from.", examples=[1])
+    restaurant_name: str = Field(
+        description="The restaurant's name from the same most recent order's snapshot.",
+        examples=["Golden Dragon"],
+    )
+    total_quantity: int = Field(
+        ge=1, description="The quantity ordered across all non-cancelled orders.", examples=[12]
     )
