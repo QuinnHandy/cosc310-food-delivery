@@ -25,17 +25,21 @@ class RestaurantRepository:
         raise RestaurantNotFoundError(f"Restaurant {restaurant_id} not found")
 
     def add(self, new: RestaurantCreate) -> Restaurant:
-        restaurants = self.list_all()
-        restaurant = Restaurant(id=next_id(restaurants), **new.model_dump())
-        self._store.save([*restaurants, restaurant])
-        return restaurant
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            restaurants = self.list_all()
+            restaurant = Restaurant(id=next_id(restaurants), **new.model_dump())
+            self._store.save([*restaurants, restaurant])
+            return restaurant
 
     def update(self, restaurant_id: int, changes: RestaurantUpdate) -> Restaurant:
-        restaurants = self.list_all()
-        for index, existing in enumerate(restaurants):
-            if existing.id == restaurant_id:
-                merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
-                restaurants[index] = Restaurant.model_validate(merged)
-                self._store.save(restaurants)
-                return restaurants[index]
-        raise RestaurantNotFoundError(f"Restaurant {restaurant_id} not found")
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            restaurants = self.list_all()
+            for index, existing in enumerate(restaurants):
+                if existing.id == restaurant_id:
+                    merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
+                    restaurants[index] = Restaurant.model_validate(merged)
+                    self._store.save(restaurants)
+                    return restaurants[index]
+            raise RestaurantNotFoundError(f"Restaurant {restaurant_id} not found")

@@ -94,6 +94,7 @@ Dates are the day the PR was merged into `main` (Pacific time, from GitHub), exc
 | Pending (#183) | Remove obsolete helpers, compatibility imports and TODOs (#183) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with auditing unused code, removing legacy import workarounds and resolving obsolete documentation | All 1467 tests passed locally; peer review pending |
 | Pending (#177) | End-to-end exception scenario integration tests (#177) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with reviewing existing integration coverage, developing address change and cancellation tests, and improving cart preservation checks | New integration tests and full pytest suite passed locally; temporary data used; peer review pending |
 | Pending (#169) | Strict request validation and regression tests (#169) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with auditing request schemas, implementing strict validation and developing regression tests | 1440 tests passed locally; temporary data used; peer review pending |
+| Pending (#166) | Serialize JSON repository writes and cart workflows (#166) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with auditing repository locking, extending shared per-file locks to remaining repositories and cart workflows, and developing concurrent regression tests | Concurrency tests and full pytest suite passed locally; temporary data used; peer review pending |
 
 ## How to add an entry
 

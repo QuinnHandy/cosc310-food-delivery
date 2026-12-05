@@ -123,34 +123,36 @@ class CheckoutService:
         the client without reporting a failed checkout.
         """
         
-        customer = self._require_active_customer(user)
-        delivery_address = customer.delivery_address.strip()
-        if not delivery_address:
-            raise DeliveryAddressRequiredError(
-                "Add a delivery address to your profile before checking out"
-            )
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            customer = self._require_active_customer(user)
+            delivery_address = customer.delivery_address.strip()
+            if not delivery_address:
+                raise DeliveryAddressRequiredError(
+                    "Add a delivery address to your profile before checking out"
+                )
 
-        cart = self._carts.find_active_cart(customer)  # never creates a cart (no writes yet)
-        if cart is None or not cart.items or cart.restaurant_id is None:
-            raise EmptyCartError("Your cart is empty")
+            cart = self._carts.find_active_cart(customer)  # never creates a cart (no writes yet)
+            if cart is None or not cart.items or cart.restaurant_id is None:
+                raise EmptyCartError("Your cart is empty")
 
-        try:
-            restaurant = self._restaurants.get(cart.restaurant_id)
-        except RestaurantNotFoundError as exc:
-            raise CartChangedError(
-                "The restaurant in your cart no longer exists. Clear your cart and start again."
-            ) from exc
+            try:
+                restaurant = self._restaurants.get(cart.restaurant_id)
+            except RestaurantNotFoundError as exc:
+                raise CartChangedError(
+                    "The restaurant in your cart no longer exists. Clear your cart and start again."
+                ) from exc
 
-        items = self._current_items(cart)
-        draft = self._build_draft(customer, delivery_address, restaurant.id, restaurant.name, cart, items)
+            items = self._current_items(cart)
+            draft = self._build_draft(customer, delivery_address, restaurant.id, restaurant.name, cart, items)
 
-        order = self._orders.add(draft)  # if this raises, the cart has not been touched
-        try:
-            self._carts.mark_checked_out(cart)
-        except DataAccessError:
-            # The order is already saved, so it is placed. Do not report a failure.
-            return CheckoutResult(order, cart_closed=False)
-        return CheckoutResult(order, cart_closed=True)
+            order = self._orders.add(draft)  # if this raises, the cart has not been touched
+            try:
+                self._carts.mark_checked_out(cart)
+            except DataAccessError:
+                # The order is already saved, so it is placed. Do not report a failure.
+                return CheckoutResult(order, cart_closed=False)
+            return CheckoutResult(order, cart_closed=True)
 
     # ---- steps ----
 

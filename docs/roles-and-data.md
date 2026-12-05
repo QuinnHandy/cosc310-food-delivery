@@ -116,7 +116,7 @@ Because it is one write, a failure leaves the order unchanged. Two requests that
 
 ### Restaurant and menu edits
 
-One write per request, to `data/restaurants.json` or `data/menus.json`. These writes are not locked (see *Known limits*).
+One write per request, to `data/restaurants.json` or `data/menus.json`. Each read-modify-write operation holds the corresponding file lock.
 
 ### Deliveries and reports
 
@@ -134,7 +134,7 @@ These limits are what the team should be ready to explain at the presentation. E
 
 - **Delivery updates are not atomic across files.** Pickup and completion update both delivery and order records. Compensating writes are best-effort if storage fails during the workflow.
 - **Checkout is not atomic across files.** The order is written before the cart is closed. See the checkout section above.
-- **Locks are partial and per process.** Order writes are serialized by a per-file lock inside one server process. Writes to users, carts, sessions, menus and restaurants are not locked (#166). Two server processes writing the same file would not share the lock.
+- **Locks are per file and per process.** Repository read-modify-write operations use shared re-entrant locks for each JSON file (#166). Cart changes and checkout hold the cart lock across the complete workflow. Separate server processes do not share these locks, and multi-file operations are not atomic.
 - **Tokens do not expire** and are stored unhashed in `data/sessions.json`.
 - **An owner cannot edit a restaurant they created.** `POST /restaurants` does not link the new restaurant to the caller, so the owner gets 403 on that restaurant's edits and menu. Only an admin can change it. This is a product gap, not an intended rule.
 - **Web pages have no order status or cancel buttons.** The status and cancel endpoints are used through `/docs` or another API client.
