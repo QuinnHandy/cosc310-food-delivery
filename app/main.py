@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import auth, cart, checkout, customers, menus, orders, reports, restaurants
+from app.api.routes import auth, cart, checkout, customers, deliveries, menus, orders, reports, restaurants
 from app.core.errors import (
     BusinessRuleError,
     ConflictError,
@@ -103,4 +103,5 @@ app.include_router(customers.router)
 app.include_router(cart.router)
 app.include_router(checkout.router)
 app.include_router(orders.router)
+app.include_router(deliveries.router)
 app.include_router(reports.router)

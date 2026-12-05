@@ -43,6 +43,7 @@ SAMPLE_PATH_VALUES = {
     "customer_id": 4,
     "menu_item_id": 1,
     "order_id": 1,
+    "delivery_id": 1,
 }
 
 

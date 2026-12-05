@@ -2,7 +2,9 @@
 status. Does no file access of its own."""
 
 from app.core.errors import ConflictError, ForbiddenError
+from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.order_repository import OrderNotFoundError, OrderRepository
+from app.schemas.delivery import DeliveryStatus
 from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.customer_service import CustomerService
@@ -27,8 +29,8 @@ from app.services.restaurant_service import RestaurantService
 #
 # Any pair not listed is refused with a 409, including skipping a step, going backwards and
 # leaving delivered or cancelled (both final). Roles are plain strings that match
-# UserRole values. "driver" is not a UserRole yet (#151), so it is written as a string here
-# and this table does not depend on #151 being merged.
+# UserRole values. A driver may only make these changes on an order whose delivery is
+# assigned to them (checked in _check_may_touch).
 _OWNER_OR_ADMIN = frozenset({"restaurant_owner", "admin"})
 _DRIVER_OR_ADMIN = frozenset({"driver", "admin"})
 _CANCELLERS = frozenset({"customer", "restaurant_owner", "admin"})
@@ -75,10 +77,14 @@ class OrderService:
         order_repository: OrderRepository,
         customer_service: CustomerService,
         restaurant_service: RestaurantService,
+        delivery_repository: DeliveryRepository | None = None,
     ) -> None:
         self._orders = order_repository
         self._customers = customer_service
         self._restaurants = restaurant_service
+        # Needed only to check which orders a driver may touch. Without it, drivers may
+        # touch no orders at all.
+        self._deliveries = delivery_repository
 
     def list_my_orders(self, user: User) -> list[Order]:
         """The signed-in customer's orders, newest first. An empty list if they have none."""
@@ -124,41 +130,72 @@ class OrderService:
             return order
         raise OrderNotAllowedError("You do not have permission to view this order")
 
-    def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
-        """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).
+    
+    def validate_status_change(
+        self, user: User, order_id: int, new_status: OrderStatus
+    ) -> Order:
+        """Validate an order transition without modifying stored data (#165).
 
-        The read, the checks and the write all happen under the order file's lock (#166), so
-        two requests cannot both start from the same status.
+        Checks that the order exists, the caller has permission,
+        the transition is valid and the caller's role permits it.
 
-        Checks, in this order:
-        1. The order exists (OrderNotFoundError, 404).
-        2. The user may touch this order at all: an owner only for their own restaurant, a
-           customer only for their own order (OrderStatusNotAllowedError, 403). An admin may
-           touch any order. This comes before the table so that a 409 never shows the status
-           of an order the caller does not own.
-        3. The change is in the table (InvalidStatusTransitionError, 409). This includes any
-           change out of delivered or cancelled.
-        4. The user's role may make the change (OrderStatusNotAllowedError, 403).
-        Returns the updated order; only its status and status_history change.
+        Workflows that intend to write must hold the order lock
+        across validation and persistence.
+        """
+        order = self._orders.get_by_id(order_id)
+
+        # Check ownership before exposing the order's current status.
+        self._check_may_touch(user, order)
+
+        # Use the shared transition table for every workflow.
+        allowed_roles = STATUS_TRANSITIONS.get(
+            (order.status, new_status)
+        )
+
+        if allowed_roles is None:
+            raise InvalidStatusTransitionError(
+                order_id, order.status, new_status
+            )
+
+        if user.role.value not in allowed_roles:
+            raise OrderStatusNotAllowedError(
+                f"A {user.role.value} cannot change an order "
+                f"to '{new_status.value}'"
+            )
+
+        return order
+
+    def change_status(
+        self, user: User, order_id: int, new_status: OrderStatus
+    ) -> Order:
+        """Change an order's status, including cancellation (#165).
+
+        Write order:
+        1. Acquire the order repository lock.
+        2. Validate existence, ownership, transition and role.
+        3. Persist the new status and append its history entry.
+
+        Validation failures leave storage untouched. If the order
+        save fails, the error propagates and the previous order
+        remains stored.
+
+        Cancellation uses the same transition rules and does not
+        modify delivery data because only placed or accepted
+        orders may be cancelled.
+
+        Only status and status_history are changed.
         """
         with self._orders.locked():
-            order = self._orders.get_by_id(order_id)
+            self.validate_status_change(
+                user, order_id, new_status
+            )
 
-            self._check_may_touch(user, order)
+            return self._orders.update_status(
+                order_id, new_status, user.id
+            )
 
-            allowed_roles = STATUS_TRANSITIONS.get((order.status, new_status))
-            if allowed_roles is None:
-                raise InvalidStatusTransitionError(order_id, order.status, new_status)
 
-            if user.role.value not in allowed_roles:
-                raise OrderStatusNotAllowedError(
-                    f"A {user.role.value} cannot change an order to '{new_status.value}'"
-                )
-
-            return self._orders.update_status(order_id, new_status, user.id)
-
-    @staticmethod
-    def _check_may_touch(user: User, order: Order) -> None:
+    def _check_may_touch(self, user: User, order: Order) -> None:
         """Raises OrderStatusNotAllowedError (403) if the order is not this user's to change."""
         if user.role == UserRole.admin:
             return
@@ -166,5 +203,20 @@ class OrderService:
             raise OrderStatusNotAllowedError("You can only change orders for your own restaurant")
         if user.role == UserRole.customer and order.customer_id != user.id:
             raise OrderStatusNotAllowedError("You can only change your own orders")
-        # TODO(#156/#157): a driver may only change orders on a delivery assigned to them.
-        # That check belongs to the delivery workflow, which does not exist yet.
+        if user.role == UserRole.driver and not self._is_drivers_order(user, order):
+            raise OrderStatusNotAllowedError(
+                "You can only change orders on a delivery assigned to you"
+            )
+
+    def _is_drivers_order(self, user: User, order: Order) -> bool:
+        """True if a delivery for this order that is not cancelled is assigned to this driver.
+
+        A delivered delivery still counts, because DeliveryService saves the delivery before
+        it moves the order (#156, #157).
+        """
+        if self._deliveries is None:
+            return False
+        return any(
+            delivery.order_id == order.id and delivery.status != DeliveryStatus.cancelled
+            for delivery in self._deliveries.list_by_driver(user.id)
+        )

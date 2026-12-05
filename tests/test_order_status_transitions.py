@@ -6,15 +6,16 @@ Every order here is Alice's, from restaurant 1.
 
 import json
 import shutil
-from types import SimpleNamespace
 
 import pytest
 
 from app.core.config import PROJECT_ROOT
 from app.core.errors import ConflictError, ForbiddenError
+from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.order_repository import OrderNotFoundError, OrderRepository
 from app.repositories.restaurant_repository import RestaurantRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.delivery import DeliveryStatus
 from app.schemas.order import OrderDraft, OrderLine, OrderStatus
 from app.schemas.user import UserRole
 from app.services.customer_service import CustomerService
@@ -27,15 +28,7 @@ from app.services.order_service import (
 from app.services.restaurant_service import RestaurantService
 
 S = OrderStatus
-SEEDED_USER_IDS = {"admin": 1, "restaurant_owner": 2, "customer": 4}
-
-
-class FakeDriver:
-    """UserRole has no driver until #151, so a driver is a stand-in with the same attributes."""
-
-    id = 7
-    role = SimpleNamespace(value="driver")
-    restaurant_id = None
+SEEDED_USER_IDS = {"admin": 1, "restaurant_owner": 2, "customer": 4, "driver": 7, "driver2": 8}
 
 
 def make_draft(customer_id=4, restaurant_id=1) -> OrderDraft:
@@ -60,17 +53,27 @@ def env(tmp_path):
     restaurants = RestaurantRepository(tmp_path / "restaurants.json")
     users = UserRepository(tmp_path / "users.json", restaurants)
     orders = OrderRepository(tmp_path / "orders.json")
-    service = OrderService(orders, CustomerService(users), RestaurantService(restaurants))
+    deliveries = DeliveryRepository(tmp_path / "deliveries.json")
+    service = OrderService(
+        orders, CustomerService(users), RestaurantService(restaurants), deliveries
+    )
 
     def order_in(status: OrderStatus, **draft_args):
-        """A new order already at `status` (set directly in storage, skipping the rules)."""
+        """A new order already at `status` (set directly in storage, skipping the rules).
+
+        Every order gets a delivery assigned to driver 7, so the driver may touch it.
+        """
         order = orders.add(make_draft(**draft_args))
         if status != S.placed:
             order = orders.update_status(order.id, status, changed_by=1)
+        delivery = deliveries.add(order.id, order.delivery_address)
+        deliveries.update(
+            delivery.model_copy(update={"driver_id": 7, "status": DeliveryStatus.assigned})
+        )
         return order
 
     def user(role: str):
-        return FakeDriver() if role == "driver" else users.get(SEEDED_USER_IDS[role])
+        return users.get(SEEDED_USER_IDS[role])
 
     return service, orders, users, order_in, user
 
@@ -79,7 +82,7 @@ def env(tmp_path):
 
 
 def test_table_only_uses_known_roles():
-    known = {role.value for role in UserRole} | {"driver"}  # driver arrives with #151
+    known = {role.value for role in UserRole}
     for roles in STATUS_TRANSITIONS.values():
         assert roles <= known
 
@@ -292,3 +295,51 @@ def test_owner_of_the_right_restaurant_still_gets_409_on_a_final_order(env):
     order = order_in(S.delivered)  # restaurant 1
     with pytest.raises(InvalidStatusTransitionError):
         service.change_status(users.get(2), order.id, S.accepted)  # owns restaurant 1
+
+
+# ---- drivers: only orders on a delivery assigned to them (#156, #157) ----
+
+
+@pytest.mark.parametrize(
+    "current, new", [(S.ready_for_pickup, S.out_for_delivery), (S.out_for_delivery, S.delivered)]
+)
+def test_driver_not_assigned_to_the_delivery_is_forbidden(env, current, new):
+    service, orders, _, order_in, user = env
+    order = order_in(current)  # assigned to driver 7
+    with pytest.raises(OrderStatusNotAllowedError) as error:
+        service.change_status(user("driver2"), order.id, new)
+    assert "assigned to you" in str(error.value)
+    assert orders.get_by_id(order.id) == order
+
+
+def test_unassigned_driver_gets_403_not_409_on_a_final_order(env):
+    service, _, _, order_in, user = env
+    order = order_in(S.delivered)
+    with pytest.raises(OrderStatusNotAllowedError):
+        service.change_status(user("driver2"), order.id, S.out_for_delivery)
+
+
+def test_assigned_driver_still_gets_409_on_a_final_order(env):
+    service, _, _, order_in, user = env
+    order = order_in(S.delivered)
+    with pytest.raises(InvalidStatusTransitionError):
+        service.change_status(user("driver"), order.id, S.out_for_delivery)
+
+
+def test_driver_of_a_cancelled_delivery_is_forbidden(env, tmp_path):
+    service, _, _, order_in, user = env
+    order = order_in(S.ready_for_pickup)
+    deliveries = DeliveryRepository(tmp_path / "deliveries.json")
+    delivery = deliveries.list_for_order(order.id)[0]
+    deliveries.update(delivery.model_copy(update={"status": DeliveryStatus.cancelled}))
+    with pytest.raises(OrderStatusNotAllowedError):
+        service.change_status(user("driver"), order.id, S.out_for_delivery)
+
+
+def test_without_deliveries_no_driver_may_touch_an_order(env, tmp_path):
+    _, orders, users, order_in, user = env
+    restaurants = RestaurantRepository(tmp_path / "restaurants.json")
+    bare = OrderService(orders, CustomerService(users), RestaurantService(restaurants))
+    order = order_in(S.ready_for_pickup)
+    with pytest.raises(OrderStatusNotAllowedError):
+        bare.change_status(user("driver"), order.id, S.out_for_delivery)
