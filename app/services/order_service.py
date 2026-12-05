@@ -9,6 +9,11 @@ from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.customer_service import CustomerService
 from app.services.restaurant_service import RestaurantService
+from app.services.validation import (
+    can_view_order,
+    owns_order,
+    owns_restaurant,
+)
 
 # ---- Order status transitions (#146) ----
 #
@@ -115,20 +120,17 @@ class OrderService:
         return [order for order in orders if order.status == status]
 
     def get_order(self, user: User, order_id: int) -> Order:
-        """One order (#95, #149). A customer may view their own, an admin may view any, and a
-        restaurant owner may view any order placed at their own restaurant.
+        """Return an order if the caller has permission to view it."""
 
-        Raises OrderNotFoundError if no order has this ID, and OrderNotAllowedError if the
-        order belongs to someone else (another customer, or another restaurant).
-        """
         order = self._orders.get_by_id(order_id)
-        if user.role == UserRole.admin:
-            return order
-        if user.role == UserRole.customer and order.customer_id == user.id:
-            return order
-        if user.role == UserRole.restaurant_owner and order.restaurant_id == user.restaurant_id:
-            return order
-        raise OrderNotAllowedError("You do not have permission to view this order")
+
+        # Apply the shared order ownership and access rules.
+        if not can_view_order(user, order):
+            raise OrderNotAllowedError(
+                "You do not have permission to view this order"
+            )
+
+        return order
 
     
     def validate_status_change(
@@ -196,14 +198,32 @@ class OrderService:
 
 
     def _check_may_touch(self, user: User, order: Order) -> None:
-        """Raises OrderStatusNotAllowedError (403) if the order is not this user's to change."""
+        """Validate ownership before checking an order transition."""
+
         if user.role == UserRole.admin:
             return
-        if user.role == UserRole.restaurant_owner and order.restaurant_id != user.restaurant_id:
-            raise OrderStatusNotAllowedError("You can only change orders for your own restaurant")
-        if user.role == UserRole.customer and order.customer_id != user.id:
-            raise OrderStatusNotAllowedError("You can only change your own orders")
-        if user.role == UserRole.driver and not self._is_drivers_order(user, order):
+
+        # Reuse ownership rules while preserving existing errors.
+        if (
+            user.role == UserRole.restaurant_owner
+            and not owns_restaurant(user, order.restaurant_id)
+        ):
+            raise OrderStatusNotAllowedError(
+                "You can only change orders for your own restaurant"
+            )
+
+        if (
+            user.role == UserRole.customer
+            and not owns_order(user, order)
+        ):
+            raise OrderStatusNotAllowedError(
+                "You can only change your own orders"
+            )
+
+        if (
+            user.role == UserRole.driver
+            and not self._is_drivers_order(user, order)
+        ):
             raise OrderStatusNotAllowedError(
                 "You can only change orders on a delivery assigned to you"
             )
