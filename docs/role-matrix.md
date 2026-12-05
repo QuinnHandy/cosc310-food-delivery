@@ -56,5 +56,6 @@ When you add or change an endpoint, add or edit its row here in the same PR.
 | GET | `/deliveries/{delivery_id}` | No | Yes | Own | Own | Own |
 | PATCH | `/deliveries/{delivery_id}/driver` | No | Yes | Own | No | No |
 | PATCH | `/deliveries/{delivery_id}/status` | No | Yes | No | No | Own |
+| GET | /reports/order-status-counts | No | Yes | No | No | No |
 
 The `Access` column of the [API contract](api-contract.md) uses the same rules in words.

@@ -154,7 +154,7 @@ Successful sign-in returns a JSON object containing `token`, `user_id`, and `rol
 
 ## API Endpoints
 
-The application has **35 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
+The application has **36 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
 
 **Access key:** Public = no token required; Customer = signed-in active customer; Owner/admin = a restaurant owner with permission for that restaurant, or an administrator; Admin = administrator only.
 
@@ -234,6 +234,12 @@ An account without orders receives `200` and an empty list (`[]`) when listing i
 | PATCH | `/deliveries/{delivery_id}/status` | Assigned driver or admin | 200 | Mark the delivery `picked_up` or `delivered` |
 
 Delivery flow: the owner marks the order `ready_for_pickup`, creates its delivery and assigns a driver (`driver1@foodapp.test` or `driver2@foodapp.test`). The driver sends `{"status": "picked_up"}`, which moves the order to `out_for_delivery`, then `{"status": "delivered"}`, which moves the order to `delivered`. Both order changes go through the same transition rules as `PATCH /orders/{order_id}/status`.
+
+### Reports
+
+| Method | Path | Access | Success | Purpose |
+|---|---|---|---|---|
+| GET | `/reports/order-status-counts` | Admin | 200 | Count the orders in each status; every status is listed, with `0` when no order has it |
 
 ## Business Rules and Where They Are Enforced
 

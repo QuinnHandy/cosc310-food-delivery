@@ -23,6 +23,7 @@ from app.services.customer_service import CustomerService
 from app.services.delivery_service import DeliveryService
 from app.services.menu_service import MenuService
 from app.services.order_service import OrderService
+from app.services.report_service import ReportService
 from app.services.restaurant_service import RestaurantService
 
 bearer_scheme = HTTPBearer(auto_error=False, description="Token from POST /auth/login")
@@ -133,6 +134,12 @@ def get_delivery_service(
     user_repository: UserRepository = Depends(get_user_repository),
 ) -> DeliveryService:
     return DeliveryService(delivery_repository, order_repository, order_service, user_repository)
+
+
+def get_report_service(
+    order_repository: OrderRepository = Depends(get_order_repository),
+) -> ReportService:
+    return ReportService(order_repository)
 
 
 # --- Authentication and roles ---------------------------------------------------------------
