@@ -9,12 +9,12 @@ When you add or change an endpoint, add or edit its row here in the same PR.
 | Mark | Meaning |
 |---|---|
 | Yes | The role may call it. |
-| Own | The role may call it only for its own data: an owner for their own restaurant, a customer for their own orders. Anyone else with that role gets 403. |
+| Own | The role may call it only for its own data: an owner for their own restaurant, a customer for their own orders, a driver for deliveries assigned to them. Anyone else with that role gets 403. |
 | No | The role gets **403**. |
 
 - **No token** is what a caller without a valid bearer token gets: `Yes` means the endpoint is public, `No` means **401**.
 - A deactivated account gets 403 on every endpoint that needs a role, whatever its role.
-- `driver` has no endpoints of its own yet (the delivery endpoints arrive with #153 to #157), so a driver can only sign out and use the public endpoints.
+- A `driver` only uses the delivery endpoints (#153 to #157): their own list, the deliveries assigned to them, and marking those picked up or delivered. A driver never calls the order endpoints directly; the delivery endpoints move the order through the same transition rules.
 - The four browser pages (`/`, `/owner`, `/account`, `/orders`) only serve static HTML, are hidden from `/docs`, and are not API endpoints. The data they show always comes from the endpoints below, which check the role.
 
 ## Matrix
@@ -50,6 +50,12 @@ When you add or change an endpoint, add or edit its row here in the same PR.
 | GET | `/orders/{order_id}` | No | Yes | Own | Own | No |
 | PATCH | `/orders/{order_id}/status` | No | Yes | Own | No | No |
 | POST | `/orders/{order_id}/cancel` | No | Yes | Own | Own | No |
+| POST | `/orders/{order_id}/delivery` | No | Yes | Own | No | No |
+| GET | `/orders/{order_id}/delivery` | No | Yes | Own | Own | Own |
+| GET | `/deliveries/me` | No | No | No | No | Yes |
+| GET | `/deliveries/{delivery_id}` | No | Yes | Own | Own | Own |
+| PATCH | `/deliveries/{delivery_id}/driver` | No | Yes | Own | No | No |
+| PATCH | `/deliveries/{delivery_id}/status` | No | Yes | No | No | Own |
 | GET | `/reports/order-status-counts` | No | Yes | No | No | No |
 | GET | `/reports/revenue-by-restaurant` | No | Yes | No | No | No |
 | GET | `/reports/top-items` | No | Yes | No | No | No |

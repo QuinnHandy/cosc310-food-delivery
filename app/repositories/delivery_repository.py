@@ -83,6 +83,28 @@ class DeliveryRepository:
 
         return None
 
+    def list_for_order(self, order_id: int) -> list[Delivery]:
+        """Return every delivery for an order, newest first (#155)."""
+        deliveries = [
+            delivery
+            for delivery in self.list_all()
+            if delivery.order_id == order_id
+        ]
+
+        return sorted(
+            deliveries,
+            key=lambda delivery: delivery.id,
+            reverse=True,
+        )
+
+    def locked(self):
+        """Hold the delivery file's lock across several calls (#156, #157).
+
+        DeliveryService uses this so that a read, its checks and the
+        write are one step that no other request can interleave with.
+        """
+        return self._store.locked()
+
     def list_by_driver(self, driver_id: int) -> list[Delivery]:
         """Return deliveries assigned to a driver, newest first."""
         deliveries = [
