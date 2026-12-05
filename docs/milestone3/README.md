@@ -133,6 +133,26 @@ Each scenario starts from fresh data. Run `docker compose down -v && docker comp
 1. Sign in as `admin@foodapp.test` and open `/admin`: orders by status, revenue by restaurant (delivered orders only, without the delivery fee) and the top items.
 2. Signed in as any other role, the page says reports are for admins only, and `GET /reports/order-status-counts` returns `403`.
 
+**J. Complete end-to-end fulfillment**
+
+1. Sign in as Alice, add Butter Chicken to the cart and check out. Record the new order ID.
+2. Sign in as owner2 and open `/restaurant-orders`. Accept the new order, start preparing it and mark it ready for pickup.
+3. Create a delivery and assign driver ID 7.
+4. Sign in as driver1, open `/driver`, mark the delivery picked up and then delivered.
+5. Sign in as Alice and verify that the order and delivery both show `delivered`.
+6. Sign in as admin and open `/admin`. Verify that the completed order contributes to the delivered order count and restaurant revenue.
+
+**K. Checkout revalidation and historical addresses**
+
+1. As Alice, add Vegetable Spring Rolls to the cart.
+2. As owner1, use the menu update endpoint to make the item unavailable before Alice checks out.
+3. As Alice, attempt checkout. Verify the error is displayed, the cart remains intact and no new order appears.
+4. Remove the unavailable item and add Kung Pao Chicken.
+5. As owner1, change its price before checkout.
+6. As Alice, check out and verify that the new order uses the updated price.
+7. Update Alice's delivery address in `/account`, then place another order.
+8. Verify that the new order uses the updated address while the previous order retains its original address and prices.
+
 ## 4. Release details
 
 | | |
