@@ -116,18 +116,86 @@ def test_failed_order_save_on_delivery_puts_the_delivery_back(tmp_path):
     assert orders.get_by_id(order.id).status == S.out_for_delivery
 
 
-def test_order_refusing_the_step_also_puts_the_delivery_back(tmp_path):
-    """If the order is somehow not ready, change_status says 409 and nothing stays changed."""
-    service, orders, deliveries, users = build(tmp_path)
-    order = ready_order(orders, S.preparing)
-    delivery = deliveries.add(order.id, order.delivery_address)
-    deliveries.update(delivery.model_copy(update={"driver_id": 7, "status": D.assigned}))
 
-    with pytest.raises(Exception) as error:
-        service.update_status(users.get(7), delivery.id, D.picked_up)
+@pytest.mark.parametrize(
+    "order_status, delivery_status, requested_status",
+    [
+        (S.preparing, D.assigned, D.picked_up),
+        (S.ready_for_pickup, D.picked_up, D.delivered),
+    ],
+)
+def test_invalid_order_transition_is_rejected_before_any_write(
+    tmp_path,
+    monkeypatch,
+    order_status,
+    delivery_status,
+    requested_status,
+):
+    """Invalid order transitions must cause no writes (#165)."""
+
+    from app.services.order_service import InvalidStatusTransitionError
+
+    service, orders, deliveries, users = build(tmp_path)
+
+    # Simulate inconsistent workflow data that must be rejected.
+    order = ready_order(orders, order_status)
+
+    delivery = deliveries.add(
+        order.id,
+        order.delivery_address,
+    )
+
+    deliveries.update(
+        delivery.model_copy(
+            update={
+                "driver_id": 7,
+                "status": delivery_status,
+            }
+        )
+    )
+
+    order_file = tmp_path / "orders.json"
+    delivery_file = tmp_path / "deliveries.json"
+
+    order_before = order_file.read_bytes()
+    delivery_before = delivery_file.read_bytes()
+
+    def unexpected_write(*args, **kwargs):
+        """Fail immediately if validation attempts a write."""
+
+        pytest.fail(
+            "Invalid transition attempted a repository write"
+        )
+
+    # Neither repository should be written to during validation.
+    monkeypatch.setattr(
+        deliveries, "update", unexpected_write
+    )
+
+    monkeypatch.setattr(
+        orders, "update_status", unexpected_write
+    )
+
+    with pytest.raises(InvalidStatusTransitionError) as error:
+        service.update_status(
+            users.get(7),
+            delivery.id,
+            requested_status,
+        )
+
     assert error.value.code == "conflict"
-    assert deliveries.get_by_id(delivery.id).status == D.assigned
-    assert orders.get_by_id(order.id).status == S.preparing
+
+    # Both persisted files must remain byte-for-byte identical.
+    assert order_file.read_bytes() == order_before
+    assert delivery_file.read_bytes() == delivery_before
+
+    assert orders.get_by_id(order.id).status == order_status
+
+    assert (
+        deliveries.get_by_id(delivery.id).status
+        == delivery_status
+    )
+
 
 
 # ---- checks ----
