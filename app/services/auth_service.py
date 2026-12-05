@@ -48,7 +48,9 @@ class AuthService:
             created_at=datetime.now(timezone.utc),
         )
         self._session_repository.add(session)
-        return LoginResponse(token=session.token, user_id=user.id, role=user.role)
+        return LoginResponse(
+            token=session.token, user_id=user.id, role=user.role, restaurant_id=user.restaurant_id
+        )
 
     def get_user_for_token(self, token: str) -> User:
         """Returns the user a session token belongs to.

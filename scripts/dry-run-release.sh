@@ -109,7 +109,7 @@ wait_until_up
 
 echo "==> 4. Checking every role through the frontend at $WEB"
 echo "-- pages and API docs"
-for page in / /account /orders /owner /static/api.js; do expect 200 "GET $page" GET "$WEB$page"; done
+for page in / /account /orders /owner /restaurant-orders /driver /admin /static/api.js; do expect 200 "GET $page" GET "$WEB$page"; done
 expect 200 "backend /docs" GET "$API/docs"
 expect 200 "list restaurants" GET "$WEB/restaurants"
 [[ "$(json 'len(d)')" -ge 1 ]] || fail "no restaurants in the demo data"

@@ -44,7 +44,8 @@ def test_api_script_calls_checkout_order_and_profile_endpoints_with_the_token():
                  'request("GET", `/orders/${orderId}`', 'request("GET", "/customers/me"',
                  'request("PATCH", "/customers/me"'):
         assert call in section, call
-    assert section.count("auth: true") == 5
+    # Every call from here on (orders, deliveries, reports, profile) needs the sign-in token.
+    assert section.count("auth: true") == section.count("return request(")
 
 
 def test_order_view_shows_the_stored_snapshot_without_recalculating():

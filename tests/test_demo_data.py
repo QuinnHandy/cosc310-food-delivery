@@ -16,6 +16,7 @@ from app.core.config import PROJECT_ROOT, settings
 from app.core.security import verify_password
 from app.main import app
 from app.repositories.menu_repository import MenuRepository
+from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.restaurant_repository import RestaurantRepository
 from app.repositories.user_repository import UserRepository
@@ -41,6 +42,7 @@ def demo(tmp_path, monkeypatch):
         "menus": MenuRepository(data_dir / "menus.json", restaurants),
         "users": UserRepository(data_dir / "users.json", restaurants),
         "orders": OrderRepository(data_dir / "orders.json"),
+        "deliveries": DeliveryRepository(data_dir / "deliveries.json"),
     }
 
 
@@ -220,3 +222,42 @@ def test_demo_drivers_made_the_delivery_steps(demo):
     ]
     assert driver_steps
     assert {users[step.changed_by].role for step in driver_steps} == {UserRole.driver}
+
+
+# ---- deliveries (#173) ----
+
+
+def test_every_picked_up_or_delivered_order_has_a_matching_delivery(demo):
+    """The driver page lists deliveries, not orders, so each order a driver moved needs one,
+    with the same driver, the order's address and the status the order implies."""
+    deliveries = {d.order_id: d for d in demo["deliveries"].list_all()}
+    moved = [
+        o for o in demo["orders"].list_all()
+        if o.status in (OrderStatus.out_for_delivery, OrderStatus.delivered)
+    ]
+    assert moved
+    assert set(deliveries) == {o.id for o in moved}
+    for order in moved:
+        delivery = deliveries[order.id]
+        picked_up_by = next(
+            s.changed_by for s in order.status_history if s.status == OrderStatus.out_for_delivery
+        )
+        expected = "delivered" if order.status == OrderStatus.delivered else "picked_up"
+        assert delivery.driver_id == picked_up_by, order.id
+        assert delivery.status.value == expected, order.id
+        assert delivery.delivery_address == order.delivery_address, order.id
+
+
+def test_driver2_can_finish_the_order_out_for_delivery(demo):
+    client = TestClient(app)
+    headers = sign_in(client, "driver2@foodapp.test")
+    mine = client.get("/deliveries/me", headers=headers).json()
+    active = [d for d in mine if d["status"] == "picked_up"]
+    assert [d["order_id"] for d in active] == [8]
+
+    response = client.patch(
+        f"/deliveries/{active[0]['id']}/status", json={"status": "delivered"}, headers=headers
+    )
+    assert response.status_code == 200
+    order = demo["orders"].get_by_id(8)
+    assert order.status == OrderStatus.delivered

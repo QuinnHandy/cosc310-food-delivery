@@ -90,6 +90,18 @@ def account_page():
 def orders_page():
     return FileResponse(STATIC_DIR / "orders.html")
 
+@app.get("/restaurant-orders", include_in_schema=False)
+def restaurant_orders_page():
+    return FileResponse(STATIC_DIR / "restaurant-orders.html")
+
+@app.get("/driver", include_in_schema=False)
+def driver_page():
+    return FileResponse(STATIC_DIR / "driver.html")
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(STATIC_DIR / "admin.html")
+
 @app.get("/health", response_model=HealthResponse, summary="Health check")
 def health():
     """Returns `{"status": "ok"}` when the API is running. Has no parameters and no error responses."""

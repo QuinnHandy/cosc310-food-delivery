@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import PROJECT_ROOT
 from app.main import app
 
 client = TestClient(app)
@@ -68,3 +69,31 @@ def test_api_script_sends_the_sign_in_token_with_changes():
     script = client.get("/static/api.js").text
     assert "Authorization: `Bearer ${token}`" in script
     assert "const headers = auth ? authHeaders() : {};" in script
+
+
+# M3 pages (#172, #173, #174): each URL serves its page, which loads api.js and its own script,
+# and the nginx config serves the same URL in the Docker release.
+M3_PAGES = {
+    "/restaurant-orders": ("restaurant-orders.js", 'id="ro-status"'),
+    "/driver": ("driver.js", 'id="deliveries-list"'),
+    "/admin": ("admin.js", 'id="reports"'),
+}
+
+
+def test_m3_pages_are_served_with_their_scripts():
+    nginx = (PROJECT_ROOT / "docker" / "nginx.conf.template").read_text(encoding="utf-8")
+    for path, (script, marker) in M3_PAGES.items():
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert "text/html" in response.headers["content-type"]
+        assert '<script src="/static/api.js"></script>' in response.text
+        assert f'<script src="/static/{script}"></script>' in response.text
+        assert marker in response.text
+        assert client.get(f"/static/{script}").status_code == 200
+        assert f"location = {path} " in nginx, path
+
+
+def test_m3_pages_call_the_backend_only_through_api_js():
+    for script, _ in M3_PAGES.values():
+        source = (PROJECT_ROOT / "app" / "static" / script).read_text(encoding="utf-8")
+        assert "fetch(" not in source, script

@@ -76,6 +76,9 @@ The application is available at `http://127.0.0.1:8000`.
 | [`/account`](http://127.0.0.1:8000/account) | Sign in, register, and manage a customer profile and delivery address |
 | [`/orders`](http://127.0.0.1:8000/orders) | View a customer's order history |
 | [`/owner`](http://127.0.0.1:8000/owner) | Restaurant management page (requires an owner or administrator account for changes) |
+| [`/restaurant-orders`](http://127.0.0.1:8000/restaurant-orders) | Restaurant owner or admin: filter a restaurant's orders, accept/prepare/mark ready, cancel, create a delivery and assign a driver |
+| [`/driver`](http://127.0.0.1:8000/driver) | Driver: assigned deliveries with the address, marked picked up and delivered |
+| [`/admin`](http://127.0.0.1:8000/admin) | Admin: reports on order counts by status, revenue by restaurant and top items |
 | [`/docs`](http://127.0.0.1:8000/docs) | Interactive Swagger/OpenAPI documentation and API testing |
 | [`/openapi.json`](http://127.0.0.1:8000/openapi.json) | Generated OpenAPI specification |
 
@@ -139,12 +142,12 @@ The seeded users share the **demo-only** password `Password123!`. The same accou
 | `placed` | 12 (Golden Dragon), 13 (Spice Garden) | Owner accepts, or customer/owner cancels |
 | `accepted` | 11 (Golden Dragon) | Owner moves to `preparing`, or cancels |
 | `preparing` | 10 (Spice Garden) | Owner moves to `ready_for_pickup` |
-| `ready_for_pickup` | 9 (Spice Garden) | A driver picks it up (`out_for_delivery`) |
+| `ready_for_pickup` | 9 (Spice Garden) | Owner creates a delivery and assigns a driver, who picks it up (`out_for_delivery`) |
 | `out_for_delivery` | 8 (Golden Dragon, with driver2) | The driver marks it delivered |
 | `delivered` | 1, 2, 3, 4, 7 | History and reports. Order 1 keeps the $13.75 paid for *Beef Chow Mein*, though the menu now says $14.25. Order 3 belongs to deactivated Carol |
 | `cancelled` | 5 (by Alice while placed), 6 (by owner1 after accepting) | Cancelled orders in history and reports |
 
-Each order stores the customer's name and phone from checkout. Every `status_history` follows the transition rules in `app/services/order_service.py`, with pickup and delivery done by `driver1` or `driver2`. `tests/test_demo_data.py` checks this and the rest of `demo-data/`.
+Each order stores the customer's name and phone from checkout. Every `status_history` follows the transition rules in `app/services/order_service.py`, with pickup and delivery done by `driver1` or `driver2`. Each of orders 1–4, 7 and 8 has a matching record in `deliveries.json` (driver1: 1, 3, 7; driver2: 2, 4, and 8 still `picked_up`), so the driver page shows that history. `tests/test_demo_data.py` checks this and the rest of `demo-data/`.
 
 You can sign in through the `/account` page or use the API:
 
@@ -160,19 +163,20 @@ Example request:
 {"email": "alice@foodapp.test", "password": "Password123!"}
 ```
 
-Successful sign-in returns a JSON object containing `token`, `user_id`, and `role`. `POST /auth/logout` invalidates that token. Sessions are stored in `data/sessions.json`, so they persist across server restarts unless invalidated. A deactivated account cannot sign in or use an existing token for protected endpoints.
+Successful sign-in returns a JSON object containing `token`, `user_id`, `role`, and `restaurant_id` (the restaurant an owner manages; `null` for other roles). `POST /auth/logout` invalidates that token. Sessions are stored in `data/sessions.json`, so they persist across server restarts unless invalidated. A deactivated account cannot sign in or use an existing token for protected endpoints.
 
 ### Demo walkthrough
 
-These steps assume a fresh start (`docker compose down -v`, or an empty `data/orders.json`), so the first order is order `1`. The web pages have no order-status buttons yet, so steps 2 to 5 use `/docs`.
+These steps assume a fresh start (`docker compose down -v`, or an empty `data/orders.json`), so the first order is order `1`. Every step can be done on the web pages; the matching API calls are given for `/docs`.
 
 1. **Customer places an order.** Sign in as `alice@foodapp.test` on `/account`. On `/`, add Kung Pao Chicken (Golden Dragon) to the cart and check out. The order appears on `/orders` as `placed`.
-2. **Owner accepts and prepares it.** In `/docs`, sign in as `owner1@foodapp.test`, then call `PATCH /orders/1/status` with `{"status": "accepted"}`, then `preparing`, then `ready_for_pickup`. Each response is the updated order with one more `status_history` entry.
+2. **Owner accepts and prepares it.** Sign in as `owner1@foodapp.test` and open `/restaurant-orders`. Click **Accept**, **Start preparing**, then **Mark ready for pickup** (`PATCH /orders/1/status` with `accepted`, `preparing`, `ready_for_pickup`). Each step adds one `status_history` entry.
 3. **Rules in action.** On a `placed` order, `{"status": "preparing"}` returns 409 and names both statuses. Signing in as `owner2@foodapp.test` (a different restaurant) returns 403. Signing in as Alice and calling the same route returns 403.
-4. **Customer cancels.** Alice calls `POST /orders/{order_id}/cancel` on a `placed` or `accepted` order and gets `cancelled`. On a `preparing` order the same call returns 409.
+4. **Customer cancels.** On `/orders`, Alice opens a `placed` or `accepted` order and clicks **Cancel order** (`POST /orders/{order_id}/cancel`). The button is not shown once the order is preparing, and the API returns 409 if it is called anyway.
 5. **Admin sees everything.** `admin@foodapp.test` can view any order and change it, and can deactivate customers. Deactivating an already-deactivated customer returns 409.
 6. **Deactivated account.** `carol@foodapp.test` cannot sign in and gets 403.
-7. **Driver.** `driver1@foodapp.test` can sign in, but every route except sign-out returns 403 until the delivery workflow is built.
+7. **Delivery.** On a `ready_for_pickup` order, owner1 clicks **Create delivery**, enters driver ID `7` and clicks **Assign driver**. `driver1@foodapp.test` opens `/driver` and clicks **Picked up**, then **Delivered**; the order moves to `out_for_delivery`, then `delivered`, and Alice sees the delivery status and driver on `/orders`.
+8. **Reports.** `admin@foodapp.test` opens `/admin` to see order counts by status, revenue by restaurant and the top items.
 
 ## API Endpoints
 

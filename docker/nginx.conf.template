@@ -16,6 +16,9 @@ server {
     location = /owner   { try_files /static/owner.html   =404; }
     location = /account { try_files /static/account.html =404; }
     location = /orders  { try_files /static/orders.html  =404; }
+    location = /restaurant-orders { try_files /static/restaurant-orders.html =404; }
+    location = /driver  { try_files /static/driver.html  =404; }
+    location = /admin   { try_files /static/admin.html   =404; }
 
     # Everything else is an API call (/restaurants, /auth/login, /cart, /docs, ...).
     location / {
