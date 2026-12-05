@@ -85,12 +85,37 @@ def test_patch_and_delete_of_item_not_in_cart_return_404(api):
 
 
 def test_client_cannot_send_a_price(api):
+    """Reject client-supplied prices without modifying the cart (#169)."""
+
     client, h = api
+    customer = h["customer"]
+
+    # Capture the cart before attempting an invalid request.
+    before = client.get("/cart", headers=customer)
+    assert before.status_code == 200
+
     response = client.post(
-        "/cart/items", json={"menu_item_id": 1, "quantity": 1, "price": 0.01}, headers=h["customer"]
+        "/cart/items",
+        json={
+            "menu_item_id": 1,
+            "quantity": 1,
+            "price": 0.01,
+        },
+        headers=customer,
     )
-    # The extra field is ignored; the price comes from the menu.
-    assert response.json()["items"][0]["unit_price"] == 15.5
+
+    # Unexpected fields must be rejected rather than ignored.
+    assert response.status_code == 422
+    assert any(
+        error["type"] == "extra_forbidden"
+        and error["loc"][-1] == "price"
+        for error in response.json()["detail"]
+    )
+
+    # The invalid request must not modify the cart.
+    after = client.get("/cart", headers=customer)
+    assert after.status_code == 200
+    assert after.json() == before.json()
 
 
 def test_cart_is_saved_to_the_temp_data_not_the_committed_file(app_data):

@@ -373,3 +373,52 @@ def test_driver_still_cannot_use_the_owner_status_endpoint(api, assigned):
         f"/orders/{order.id}/status", json={"status": "ready_for_pickup"}, headers=h["driver1"]
     )
     assert response.status_code == 403
+
+def test_driver_assignment_rejects_extra_fields(
+    api, assigned, app_data
+):
+    """Reject unexpected fields during driver assignment (#169)."""
+
+    client, h = api
+    _, delivery = assigned
+
+    delivery_file = app_data.data_dir / "deliveries.json"
+    before = delivery_file.read_bytes()
+
+    response = client.patch(
+        f"/deliveries/{delivery['id']}/driver",
+        json={"driver_id": 8, "status": "delivered"},
+        headers=h["owner1"],
+    )
+
+    assert response.status_code == 422
+
+    # The rejected request must not change the stored delivery.
+    assert delivery_file.read_bytes() == before
+
+
+def test_delivery_status_rejects_extra_fields(
+    api, assigned, app_data
+):
+    """Reject unexpected fields during delivery progress (#169)."""
+
+    client, h = api
+    _, delivery = assigned
+
+    delivery_file = app_data.data_dir / "deliveries.json"
+    order_file = app_data.data_dir / "orders.json"
+
+    before_delivery = delivery_file.read_bytes()
+    before_order = order_file.read_bytes()
+
+    response = client.patch(
+        f"/deliveries/{delivery['id']}/status",
+        json={"status": "picked_up", "driver_id": 8},
+        headers=h["driver1"],
+    )
+
+    assert response.status_code == 422
+
+    # Neither the delivery nor its associated order may change.
+    assert delivery_file.read_bytes() == before_delivery
+    assert order_file.read_bytes() == before_order
