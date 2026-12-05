@@ -17,6 +17,10 @@ class CartRepository:
     def __init__(self, cart_file: Path) -> None:
         self._store = JsonStore(cart_file, Cart, "cart", missing_ok=True)
 
+    def locked(self):
+        """Hold the cart file lock across a complete workflow (#166)."""
+        return self._store.locked()
+
     def list_all(self) -> list[Cart]:
         carts = self._store.load()
         self._store.require_unique_ids(carts)
@@ -45,19 +49,23 @@ class CartRepository:
 
     def add(self, customer_id: int) -> Cart:
         """Creates and saves an empty active cart with the next unused ID."""
-        carts = self.list_all()
-        if any(c.customer_id == customer_id and c.status == CartStatus.active for c in carts):
-            raise DataAccessError(f"Customer {customer_id} already has an active cart")
-        cart = Cart(id=next_id(carts), customer_id=customer_id)
-        self._save([*carts, cart])
-        return cart
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            carts = self.list_all()
+            if any(c.customer_id == customer_id and c.status == CartStatus.active for c in carts):
+                raise DataAccessError(f"Customer {customer_id} already has an active cart")
+            cart = Cart(id=next_id(carts), customer_id=customer_id)
+            self._save([*carts, cart])
+            return cart
 
     def save(self, cart: Cart) -> Cart:
         """Replaces the stored cart that has the same ID. Raises CartNotFoundError if there is none."""
-        carts = self.list_all()
-        for index, existing in enumerate(carts):
-            if existing.id == cart.id:
-                carts[index] = Cart.model_validate(cart.model_dump())
-                self._save(carts)
-                return carts[index]
-        raise CartNotFoundError(f"Cart {cart.id} not found")
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            carts = self.list_all()
+            for index, existing in enumerate(carts):
+                if existing.id == cart.id:
+                    carts[index] = Cart.model_validate(cart.model_dump())
+                    self._save(carts)
+                    return carts[index]
+            raise CartNotFoundError(f"Cart {cart.id} not found")

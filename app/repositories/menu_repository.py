@@ -47,22 +47,26 @@ class MenuRepository:
         raise MenuItemNotFoundError(f"Menu item {item_id} not found")
 
     def add_item(self, restaurant_id: int, new: MenuItemCreate) -> MenuItem:
-        self._restaurant_repository.get(restaurant_id)
-        items = self._load_items()
-        item = MenuItem(id=next_id(items), restaurant_id=restaurant_id, **new.model_dump())
-        self._save_items([*items, item])
-        return item
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            self._restaurant_repository.get(restaurant_id)
+            items = self._load_items()
+            item = MenuItem(id=next_id(items), restaurant_id=restaurant_id, **new.model_dump())
+            self._save_items([*items, item])
+            return item
 
     def update_item(self, restaurant_id: int, item_id: int, changes: MenuItemUpdate) -> MenuItem:
-        self._restaurant_repository.get(restaurant_id)
-        items = self._load_items()
-        for index, existing in enumerate(items):
-            if existing.id == item_id and existing.restaurant_id == restaurant_id:
-                merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
-                items[index] = MenuItem.model_validate(merged)
-                self._save_items(items)
-                return items[index]
-        raise MenuItemNotFoundError(f"Menu item {item_id} not found for restaurant {restaurant_id}")
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            self._restaurant_repository.get(restaurant_id)
+            items = self._load_items()
+            for index, existing in enumerate(items):
+                if existing.id == item_id and existing.restaurant_id == restaurant_id:
+                    merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
+                    items[index] = MenuItem.model_validate(merged)
+                    self._save_items(items)
+                    return items[index]
+            raise MenuItemNotFoundError(f"Menu item {item_id} not found for restaurant {restaurant_id}")
 
     def deactivate_item(self, restaurant_id: int, item_id: int) -> MenuItem:
         """Soft delete: sets is_active to false and keeps the item stored, because carts and
@@ -70,12 +74,14 @@ class MenuRepository:
 
         Raises RestaurantNotFoundError or MenuItemNotFoundError.
         """
-        self._restaurant_repository.get(restaurant_id)
-        items = self._load_items()
-        for index, existing in enumerate(items):
-            if existing.id == item_id and existing.restaurant_id == restaurant_id:
-                if existing.is_active:
-                    items[index] = existing.model_copy(update={"is_active": False})
-                    self._save_items(items)
-                return items[index]
-        raise MenuItemNotFoundError(f"Menu item {item_id} not found for restaurant {restaurant_id}")
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            self._restaurant_repository.get(restaurant_id)
+            items = self._load_items()
+            for index, existing in enumerate(items):
+                if existing.id == item_id and existing.restaurant_id == restaurant_id:
+                    if existing.is_active:
+                        items[index] = existing.model_copy(update={"is_active": False})
+                        self._save_items(items)
+                    return items[index]
+            raise MenuItemNotFoundError(f"Menu item {item_id} not found for restaurant {restaurant_id}")
