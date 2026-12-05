@@ -47,6 +47,8 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 
 **FastAPI/Pydantic validation errors** (such as malformed input, missing required fields, incorrect path types, or invalid schema values) are separate from domain errors and use FastAPI's normal `422` structure with a `detail` array. They do **not** use the `detail`/`code` domain-error object. Endpoint error tables below list relevant status codes; a protected route can also return 500 on storage failure.
 
+**Unknown request fields (#169):** Request bodies reject unknown fields with HTTP 422 rather than silently ignoring them. Server-managed values such as IDs, roles and cart prices cannot be supplied through unexpected request fields.
+
 ### Access shorthand
 
 | Label | Who can call it |
