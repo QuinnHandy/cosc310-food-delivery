@@ -7,6 +7,7 @@ from app.repositories.session_repository import SessionRepository
 from app.repositories.user_repository import UserNotFoundError, UserRepository
 from app.schemas.auth import LoginResponse, Session
 from app.schemas.user import User
+from app.services.validation import require_active_account
 
 # Hash of a random value nobody knows. Checked when an email has no account.
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
@@ -39,8 +40,7 @@ class AuthService:
         if user is None or not password_matches:
             raise InvalidCredentialsError("Invalid email or password")
         # Checked only after the password, so only the account holder learns it is deactivated.
-        if not user.is_active:
-            raise AccountDeactivatedError("This account has been deactivated")
+        require_active_account(user, AccountDeactivatedError)
 
         session = Session(
             token=secrets.token_urlsafe(32),
@@ -63,8 +63,7 @@ class AuthService:
             user = self._user_repository.get(session.user_id)
         except UserNotFoundError as exc:
             raise InvalidCredentialsError("Invalid session token") from exc
-        if not user.is_active:
-            raise AccountDeactivatedError("This account has been deactivated")
+        require_active_account(user, AccountDeactivatedError)
         return user
 
     def logout(self, token: str) -> None:

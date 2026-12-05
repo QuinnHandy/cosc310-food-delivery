@@ -3,6 +3,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from app.core.errors import ConflictError, NotFoundError
 from app.repositories.restaurant_repository import (
     DataAccessError,
     RestaurantRepository,
@@ -11,11 +12,11 @@ from app.repositories.restaurant_repository import (
 from app.schemas.user import User, UserCreateRecord, UserRole, UserUpdate
 
 
-class UserNotFoundError(Exception):
+class UserNotFoundError(NotFoundError):
     """Raised when a user ID does not exist."""
 
 
-class DuplicateEmailError(Exception):
+class DuplicateEmailError(ConflictError):
     """Raised when a user with the same email already exists."""
 
 

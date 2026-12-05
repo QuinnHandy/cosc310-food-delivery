@@ -7,13 +7,21 @@ Does no file access of its own.
 """
 
 from app.core.errors import BusinessRuleError, ConflictError, ForbiddenError
-from app.repositories.delivery_repository import DeliveryNotFoundError, DeliveryRepository
+from app.repositories.delivery_repository import (
+    DeliveryNotFoundError,
+    DeliveryRepository,
+)
 from app.repositories.order_repository import OrderRepository
 from app.repositories.user_repository import UserNotFoundError, UserRepository
 from app.schemas.delivery import Delivery, DeliveryStatus
 from app.schemas.order import Order, OrderStatus
 from app.schemas.user import User, UserRole
 from app.services.order_service import OrderService
+from app.services.validation import (
+    can_manage_restaurant,
+    can_view_order,
+    require_active_account,
+)
 
 # ---- Delivery status transitions (#156, #157) ----
 #
@@ -210,35 +218,51 @@ class DeliveryService:
 
     @staticmethod
     def _check_owner_or_admin(user: User, order: Order) -> None:
-        if user.role == UserRole.admin:
-            return
-        if user.role == UserRole.restaurant_owner and user.restaurant_id == order.restaurant_id:
-            return
-        raise DeliveryNotAllowedError(
-            "Only an admin or the restaurant's owner can manage this delivery"
-        )
+        """Only an admin or the restaurant owner may manage a delivery."""
+
+        if not can_manage_restaurant(user, order.restaurant_id):
+            raise DeliveryNotAllowedError(
+                "Only an admin or the restaurant's owner can manage this delivery"
+            )
 
     @staticmethod
-    def _check_may_view(user: User, order: Order, delivery: Delivery | None) -> None:
-        """The order's customer, the restaurant's owner, the assigned driver, or an admin."""
-        if user.role == UserRole.admin:
+    def _check_may_view(
+        user: User, order: Order, delivery: Delivery | None
+    ) -> None:
+        """Allow order viewers and the assigned delivery driver."""
+
+        # Customers, owners and admins use shared order access rules.
+        if can_view_order(user, order):
             return
-        if user.role == UserRole.customer and order.customer_id == user.id:
-            return
-        if user.role == UserRole.restaurant_owner and order.restaurant_id == user.restaurant_id:
-            return
+
+        # Delivery-specific access for the assigned driver.
         if (
             user.role == UserRole.driver
             and delivery is not None
             and delivery.driver_id == user.id
         ):
             return
-        raise DeliveryNotAllowedError("You do not have permission to view this delivery")
+
+        raise DeliveryNotAllowedError(
+            "You do not have permission to view this delivery"
+        )
 
     def _require_active_driver(self, driver_id: int) -> None:
+        """Require an existing, active account with the driver role."""
+
+        message = f"User {driver_id} is not an active driver"
+
         try:
             driver = self._users.get(driver_id)
-        except UserNotFoundError:
-            driver = None
-        if driver is None or driver.role != UserRole.driver or not driver.is_active:
-            raise NotADriverError(f"User {driver_id} is not an active driver")
+        except UserNotFoundError as exc:
+            raise NotADriverError(message) from exc
+
+        if driver.role != UserRole.driver:
+            raise NotADriverError(message)
+
+        # Reuse the active-account check with the delivery error type.
+        require_active_account(
+            driver,
+            NotADriverError,
+            message,
+        )

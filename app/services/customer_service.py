@@ -7,6 +7,7 @@ from app.repositories.user_repository import (
 )
 from app.schemas.customer import CustomerCreate, CustomerUpdate
 from app.schemas.user import User, UserCreateRecord, UserRole, UserUpdate
+from app.services.validation import require_active_account
 
 
 class CustomerNotFoundError(NotFoundError):
@@ -78,9 +79,10 @@ class CustomerService:
             customer = self.get_customer(user.id)
         except CustomerNotFoundError as exc:
             raise CustomerNotAllowedError("Customer account not found") from exc
-        if not customer.is_active:
-            raise CustomerNotAllowedError("This account has been deactivated")
-        return customer
+        return require_active_account(
+            customer,
+            CustomerNotAllowedError,
+        )
 
     def update_customer(self, customer_id: int, changes: CustomerUpdate) -> User:
         """Changes only the fields sent; a field sent as null is treated as left out.
