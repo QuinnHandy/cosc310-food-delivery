@@ -263,6 +263,7 @@ Delivery flow: the owner marks the order `ready_for_pickup`, creates its deliver
 |---|---|---|---|---|
 | GET | `/reports/order-status-counts` | Admin | 200 | Count the orders in each status; every status is listed, with `0` when no order has it |
 | GET | `/reports/revenue-by-restaurant` | Admin | 200 | Delivered order count and revenue (sum of subtotals) per restaurant, highest revenue first; `[]` when no order is delivered |
+| GET | `/reports/top-items?limit=N` | Admin | 200 | Most-ordered menu items by total quantity from non-cancelled orders; `limit` 1 to 100, default 10; `[]` when there are no orders |
 
 ## Business Rules and Where They Are Enforced
 

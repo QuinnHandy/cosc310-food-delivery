@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.repositories.restaurant_repository import DataAccessError
+from app.core.errors import DataAccessError
 from app.repositories.session_repository import SessionRepository
 from app.schemas.auth import Session
 

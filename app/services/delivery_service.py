@@ -171,40 +171,97 @@ class DeliveryService:
 
     # ---- #156, #157: progress ----
 
-    def update_status(self, user: User, delivery_id: int, new_status: DeliveryStatus) -> Delivery:
-        """Moves a delivery to picked_up or delivered and moves its order with it.
+    
+    def update_status(
+        self,
+        user: User,
+        delivery_id: int,
+        new_status: DeliveryStatus,
+    ) -> Delivery:
+        """Coordinate delivery pickup and completion (#165).
 
-        Only the assigned driver or an admin. The delivery is saved first, then the order goes
-        through OrderService.change_status. So an order is never out_for_delivery (or
-        delivered) without a delivery that is picked up (or delivered). If the order change
-        fails, the compensating step saves the delivery back as it was, and the error is
-        raised unchanged. Raises DeliveryNotFoundError (404), DeliveryNotAllowedError (403),
-        InvalidDeliveryTransitionError (409), and whatever change_status raises.
+        Write order:
+        1. Acquire the order and delivery repository locks.
+        2. Validate delivery permissions and its status transition.
+        3. Validate the associated order transition.
+        4. Save the new delivery status.
+        5. Save the corresponding order status and history.
+
+        Validation failures occur before either record is written.
+
+        If saving the delivery fails, the order is not modified.
+        If saving the order fails, restore the previous delivery
+        state and propagate the error.
+
+        Compensation is best-effort: if the restoration itself
+        fails, manual recovery may be required. JSON files do
+        not provide a shared database transaction.
         """
-        with self._deliveries.locked():
+
+        # Keep both workflows locked throughout validation and writes.
+        # Acquire the order lock before the delivery lock.
+        with self._orders.locked(), self._deliveries.locked():
             delivery = self._deliveries.get_by_id(delivery_id)
 
+            # Only administrators and assigned drivers may progress
+            # a delivery.
             is_admin = user.role == UserRole.admin
+
             is_assigned_driver = (
-                user.role == UserRole.driver and delivery.driver_id == user.id
+                user.role == UserRole.driver
+                and delivery.driver_id == user.id
             )
+
             if not (is_admin or is_assigned_driver):
                 raise DeliveryNotAllowedError(
-                    "Only the assigned driver or an admin can update this delivery"
+                    "Only the assigned driver or an admin "
+                    "can update this delivery"
                 )
 
-            order_status = DELIVERY_TRANSITIONS.get((delivery.status, new_status))
-            if order_status is None:
-                raise InvalidDeliveryTransitionError(delivery_id, delivery.status, new_status)
+            # Determine the associated order transition.
+            order_status = DELIVERY_TRANSITIONS.get(
+                (delivery.status, new_status)
+            )
 
-            updated = self._deliveries.update(delivery.model_copy(update={"status": new_status}))
+            if order_status is None:
+                raise InvalidDeliveryTransitionError(
+                    delivery_id,
+                    delivery.status,
+                    new_status,
+                )
+
+            # Validate the order before changing either repository.
+            # OrderService remains the single source of order rules.
+            self._order_service.validate_status_change(
+                user,
+                delivery.order_id,
+                order_status,
+            )
+
+            # Persist the delivery first.
+            updated = self._deliveries.update(
+                delivery.model_copy(
+                    update={"status": new_status}
+                )
+            )
+
             try:
-                self._order_service.change_status(user, delivery.order_id, order_status)
+                # Apply the order transition through the existing
+                # centralized service method.
+                self._order_service.change_status(
+                    user,
+                    delivery.order_id,
+                    order_status,
+                )
+
             except Exception:
-                # Compensating step: put the delivery back so both stay as they were.
+                # Restore the original delivery state if the
+                # associated order update fails.
                 self._deliveries.update(delivery)
                 raise
+
             return updated
+
 
     # ---- checks ----
 

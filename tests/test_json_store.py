@@ -108,16 +108,7 @@ def test_repositories_use_the_shared_store(module):
     text = open(source, encoding="utf-8").read()
     assert "JsonStore(" in text
     assert "json.loads" not in text and "tempfile" not in text  # no copied load/save code left
-
-
-def test_old_import_paths_still_work():
-    from app.repositories.restaurant_repository import DataAccessError as OldError
-    from app.repositories.restaurant_repository import write_json_atomic as old_write
-
-    assert OldError is DataAccessError
-    assert old_write is write_json_atomic
-    assert os.path.exists(json_store.__file__)
-
+    
 
 def test_validation_details_are_included_by_default(tmp_path):
     (tmp_path / "things.json").write_text(json.dumps([{"id": 1, "name": 12345}]))

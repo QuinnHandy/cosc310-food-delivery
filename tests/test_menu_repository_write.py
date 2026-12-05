@@ -4,11 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.repositories.menu_repository import MenuItemNotFoundError, MenuRepository
-from app.repositories.restaurant_repository import (
-    DataAccessError,
-    RestaurantNotFoundError,
-    RestaurantRepository,
-)
+from app.core.errors import DataAccessError
+from app.repositories.restaurant_repository import RestaurantNotFoundError, RestaurantRepository
 from app.schemas.menu import MenuItemCreate, MenuItemUpdate
 
 RESTAURANTS = [
