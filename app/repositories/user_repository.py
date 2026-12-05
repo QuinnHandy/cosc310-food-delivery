@@ -3,11 +3,9 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.repositories.restaurant_repository import (
-    DataAccessError,
-    RestaurantRepository,
-    write_json_atomic,
-)
+from app.core.errors import DataAccessError
+from app.repositories.restaurant_repository import RestaurantRepository
+from app.repositories.json_store import write_json_atomic
 from app.schemas.user import User, UserCreateRecord, UserRole, UserUpdate
 
 

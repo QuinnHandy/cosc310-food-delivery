@@ -118,16 +118,21 @@ Because it is one write, a failure leaves the order unchanged. Two requests that
 
 One write per request, to `data/restaurants.json` or `data/menus.json`. These writes are not locked (see *Known limits*).
 
-### Deliveries and reports (TODO)
+### Deliveries and reports
 
-Not built. The `Delivery` model and repository exist (#152), but no service or route uses them. The write order for the driver workflow (#156/#157) and the report rules (#159–#161) must be written here before those issues are built.
+Delivery creation, driver assignment, pickup and completion are implemented through `DeliveryService` (#153–#157).
+
+Pickup and completion coordinate changes to the delivery and its associated order. The delivery is saved first, followed by the order. If the order update fails, a compensating write attempts to restore the previous delivery state.
+
+Reports are read-only and calculated from persisted order snapshots through `ReportService` (#159–#161). They do not modify stored application data.
+
+Revenue counts delivered orders only. Most-ordered items are calculated from non-cancelled orders. Order status counts include every stored order.
 
 ## Known limits
 
 These limits are what the team should be ready to explain at the presentation. Each one is also listed in the README.
 
-- **No delivery workflow yet.** Drivers can sign in but cannot see, take or deliver orders. Orders can therefore stop at `ready_for_pickup` through the API.
-- **Reports are not built** (#159–#161).
+- **Delivery updates are not atomic across files.** Pickup and completion update both delivery and order records. Compensating writes are best-effort if storage fails during the workflow.
 - **Checkout is not atomic across files.** The order is written before the cart is closed. See the checkout section above.
 - **Locks are partial and per process.** Order writes are serialized by a per-file lock inside one server process. Writes to users, carts, sessions, menus and restaurants are not locked (#166). Two server processes writing the same file would not share the lock.
 - **Tokens do not expire** and are stored unhashed in `data/sessions.json`.
@@ -135,4 +140,3 @@ These limits are what the team should be ready to explain at the presentation. E
 - **Web pages have no order status or cancel buttons.** The status and cancel endpoints are used through `/docs` or another API client.
 - **No payment step.** Orders record a total, but nothing is charged.
 - **Demo passwords are public.** Every seeded account uses `Password123!`, which is in the README. Demo data is not for real use.
-- **Cancelling an order does not touch a delivery.** None exist yet, so nothing is cancelled with the order. The service has a TODO for this (#148).

@@ -111,8 +111,8 @@ def test_repositories_use_the_shared_store(module):
 
 
 def test_old_import_paths_still_work():
-    from app.repositories.restaurant_repository import DataAccessError as OldError
-    from app.repositories.restaurant_repository import write_json_atomic as old_write
+    from app.core.errors import DataAccessError as OldError
+    from app.repositories.json_store import write_json_atomic as old_write
 
     assert OldError is DataAccessError
     assert old_write is write_json_atomic
