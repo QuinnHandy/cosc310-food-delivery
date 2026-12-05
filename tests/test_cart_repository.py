@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app.repositories.cart_repository import CartNotFoundError, CartRepository
-from app.repositories.restaurant_repository import DataAccessError
+from app.core.errors import DataAccessError
 from app.schemas.cart import Cart, CartLine, CartStatus
 
 
