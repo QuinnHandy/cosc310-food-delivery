@@ -161,6 +161,8 @@ def test_unknown_request_field_is_rejected(
         "CustomerCreate",
         "CustomerUpdate",
         "OrderStatusUpdate",
+        "DriverAssignment",
+        "DeliveryStatusUpdate",
     ],
 )
 def test_openapi_forbids_extra_request_fields(client, schema_name):

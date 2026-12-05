@@ -62,6 +62,9 @@ class Delivery(BaseModel):
 class DriverAssignment(BaseModel):
     """Request body for PATCH /deliveries/{delivery_id}/driver (#154)."""
 
+    # Reject unexpected fields in driver assignment requests.
+    model_config = ConfigDict(extra="forbid")
+
     driver_id: int = Field(
         ge=1,
         description="ID of an active user with the 'driver' role.",
@@ -70,6 +73,9 @@ class DriverAssignment(BaseModel):
 
 class DeliveryStatusUpdate(BaseModel):
     """Request body for PATCH /deliveries/{delivery_id}/status (#156, #157)."""
+
+    # Reject unexpected fields in delivery status requests.
+    model_config = ConfigDict(extra="forbid")
 
     status: DeliveryStatus = Field(
         description=(
