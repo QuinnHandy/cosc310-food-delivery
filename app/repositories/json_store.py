@@ -34,6 +34,16 @@ def _lock_for(path: Path) -> _RLock:
         if key not in _file_locks:
             _file_locks[key] = threading.RLock()
         return _file_locks[key]
+    
+@contextmanager
+def locked_json_file(path: Path) -> Iterator[None]:
+    """Serialize a read-modify-write operation on one file (#166).
+
+    All repository instances using the same absolute path
+    share this re-entrant lock within the current process.
+    """
+    with _lock_for(Path(path)):
+        yield
 
 
 def write_json_atomic(path: Path, records: list[dict]) -> None:
@@ -146,7 +156,7 @@ class JsonStore(Generic[Model]):
         change the file in between. The lock is re-entrant, so a locked block can call
         repository methods that lock again.
         """
-        with _lock_for(self.path):
+        with locked_json_file(self.path):
             yield
 
     def require_unique_ids(self, records: list[Model]) -> None:

@@ -3,6 +3,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from app.repositories.json_store import locked_json_file
 from app.repositories.restaurant_repository import (
     DataAccessError,
     RestaurantRepository,
@@ -88,22 +89,26 @@ class UserRepository:
         return None
 
     def add(self, new: UserCreateRecord) -> User:
-        users = self.list_all()
-        if any(u.email == new.email for u in users):
-            raise DuplicateEmailError(f"A user with email {new.email} already exists")
-        if new.role == UserRole.restaurant_owner:
-            self._restaurant_repository.get(new.restaurant_id)
-        next_id = max((u.id for u in users), default=0) + 1
-        user = User(id=next_id, **new.model_dump())
-        self._save([*users, user])
-        return user
+        # Serialize the complete operation (#166).
+        with locked_json_file(self._user_file):
+            users = self.list_all()
+            if any(u.email == new.email for u in users):
+                raise DuplicateEmailError(f"A user with email {new.email} already exists")
+            if new.role == UserRole.restaurant_owner:
+                self._restaurant_repository.get(new.restaurant_id)
+            next_id = max((u.id for u in users), default=0) + 1
+            user = User(id=next_id, **new.model_dump())
+            self._save([*users, user])
+            return user
 
     def update(self, user_id: int, changes: UserUpdate) -> User:
-        users = self.list_all()
-        for index, existing in enumerate(users):
-            if existing.id == user_id:
-                merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
-                users[index] = User.model_validate(merged)
-                self._save(users)
-                return users[index]
-        raise UserNotFoundError(f"User {user_id} not found")
+        # Serialize the complete operation (#166).
+        with locked_json_file(self._user_file):
+            users = self.list_all()
+            for index, existing in enumerate(users):
+                if existing.id == user_id:
+                    merged = {**existing.model_dump(), **changes.model_dump(exclude_unset=True)}
+                    users[index] = User.model_validate(merged)
+                    self._save(users)
+                    return users[index]
+            raise UserNotFoundError(f"User {user_id} not found")

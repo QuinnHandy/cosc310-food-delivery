@@ -321,8 +321,7 @@ By default, the application stores data in the `data/` directory.
 - **No delivery workflow yet.** Drivers can sign in but cannot see, take or deliver orders (#153–#157 are not built). No order can reach `out_for_delivery` or `delivered` through the API.
 - **Reports are not built** (#159–#161).
 - **Checkout is not atomic across files.** The order is saved before the cart is closed, so a failure between the two can leave an active cart and a duplicate order is possible on retry. See [`docs/roles-and-data.md`](docs/roles-and-data.md#order-of-writes-in-multi-step-workflows).
-- **Locking is partial.** Order writes are locked within one process. Other files (users, carts, sessions, menus, restaurants) are not locked (#166), and several server processes would not share the lock.
-- **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
+- **Locking is process-local.** JSON repository read-modify-write operations are serialized using per-file re-entrant locks (#166). These locks are shared between repository instances within one server process, but not between separate processes or containers. Multi-file workflows do not provide database-style atomic transactions.- **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
 - **An owner cannot edit a restaurant they created.** Creating a restaurant does not link it to the creator, so only an admin can change it afterwards.
 - **No order-status or cancel buttons on the web pages.** Use `/docs` or another API client.
 - **No payment step.** Orders record a total, but nothing is charged.
