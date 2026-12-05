@@ -11,7 +11,7 @@ Every rule below comes from the route dependencies in `app/api/dependencies.py` 
 | `customer` | Self-registration (`POST /customers`), or seeded | Browse, manage its cart, check out, view and cancel its own orders, manage its own profile |
 | `restaurant_owner` | Seeded or created by an admin. Has a `restaurant_id` | Manage its own restaurant and menu, view and change the status of orders placed at that restaurant, cancel those orders while they are `placed` or `accepted`. May create restaurants, but cannot edit one it created (see *Known limits*) |
 | `admin` | Seeded only | Everything an owner can do for any restaurant. Manage customers (view, deactivate), view any customer's orders, view and change any order |
-| `driver` | Seeded only (`driver1`, `driver2`) | Sign in and sign out. **No delivery endpoint exists yet**, so every other route returns 403 |
+| `driver` | Seeded only (`driver1`, `driver2`) | Sign in, sign out, view assigned deliveries, mark pickup and complete deliveries |
 
 Admin accounts have no cart and cannot check out. Owners and drivers cannot use the cart either. The cart and checkout routes accept only the `customer` role.
 
@@ -45,15 +45,15 @@ A deactivated account is refused on every protected route with 403, whatever its
 
 ### Status changes by role
 
-The status transition table in `app/services/order_service.py` is the single source of truth for who may move an order. The routes above only expose the transitions that owners and admins make now.
+The status transition table in `app/services/order_service.py` is the single source of truth for order transitions. Delivery-related transitions are performed through `DeliveryService`.
 
 | From | To | Allowed roles in the table |
 |---|---|---|
 | `placed` | `accepted` | owner (own restaurant), admin |
 | `accepted` | `preparing` | owner (own restaurant), admin |
 | `preparing` | `ready_for_pickup` | owner (own restaurant), admin |
-| `ready_for_pickup` | `out_for_delivery` | driver, admin. **No route exposes this yet** (#156/#157) |
-| `out_for_delivery` | `delivered` | driver, admin. **No route exposes this yet** (#156/#157) |
+| `ready_for_pickup` | `out_for_delivery` | Assigned driver, admin (#156) |
+| `out_for_delivery` | `delivered` | Assigned driver, admin (#157) |
 | `placed` or `accepted` | `cancelled` | customer (own order), owner (own restaurant), admin |
 
 `delivered` and `cancelled` are final. Any other change returns 409.
@@ -100,7 +100,7 @@ Each step is one write to one file unless stated otherwise. Each JSON write repl
 6. **Write 1:** save the order to `data/orders.json`. If this fails, nothing else has changed.
 7. **Write 2:** mark the cart `checked_out` in `data/carts.json`.
 
-If write 2 fails after write 1 succeeds, the order exists but the cart is still active. A retry of checkout would then create a second order. This is a known gap (see *Known limits*). Compensating step today: remove the duplicate from `data/orders.json` by hand, or reset the demo with `docker compose down -v`. PR #212 (open, titled "Keep the order when closing the cart fails") is the team's open fix for this path; this document describes `main`.
+If write 2 fails after write 1 succeeds, the order remains placed and the API returns HTTP 201 with an `X-Cart-Warning: not-closed` header (#164). The cart remains active. Retrying checkout may create a duplicate order because JSON persistence does not provide cross-file transactions.
 
 ### Order status change (`PATCH /orders/{id}/status`, `POST /orders/{id}/cancel`)
 
