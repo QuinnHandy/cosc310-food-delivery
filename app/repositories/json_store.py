@@ -34,7 +34,7 @@ def _lock_for(path: Path) -> _RLock:
         if key not in _file_locks:
             _file_locks[key] = threading.RLock()
         return _file_locks[key]
-    
+
 @contextmanager
 def locked_json_file(path: Path) -> Iterator[None]:
     """Serialize a read-modify-write operation on one file (#166).

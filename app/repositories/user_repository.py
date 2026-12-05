@@ -9,6 +9,7 @@ from app.repositories.json_store import (
     write_json_atomic,
 )
 from app.repositories.restaurant_repository import RestaurantRepository
+from app.schemas.user import User, UserCreateRecord, UserRole, UserUpdate
 
 
 class UserNotFoundError(Exception):

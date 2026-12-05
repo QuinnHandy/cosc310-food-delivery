@@ -311,7 +311,7 @@ By default, the application stores data in the `data/` directory.
 | `data/deliveries.json` | Delivery records. The model and repository exist, but the app does not read or write this file yet |
 
 - Passwords are saved as salted PBKDF2-SHA256 hashes, not plaintext.
-- Saved changes can survive restarting the server. JSON repositories use temporary-file replacement for writes to avoid partially written files. Order writes are also serialized with a per-file lock, which works within one server process only.
+- Saved changes can survive restarting the server. JSON repositories use temporary-file replacement for writes to avoid partially written files. All JSON repository read-modify-write operations are serialized using per-file locks within one server process.
 - Record IDs are server-assigned and stable.
 - Set `APP_DATA_DIR` before starting the app to use a different data directory. For example, on macOS/Linux: `APP_DATA_DIR=/path/to/data uvicorn app.main:app --reload`.
 - API operations can change files under `data/`. To discard **uncommitted modifications to tracked sample files**, use `git restore -- data/`. This is destructive to local tracked changes and does not remove runtime-generated, Git-ignored files.
@@ -321,7 +321,8 @@ By default, the application stores data in the `data/` directory.
 - **No delivery workflow yet.** Drivers can sign in but cannot see, take or deliver orders (#153–#157 are not built). No order can reach `out_for_delivery` or `delivered` through the API.
 - **Reports are not built** (#159–#161).
 - **Checkout is not atomic across files.** The order is saved before the cart is closed, so a failure between the two can leave an active cart and a duplicate order is possible on retry. See [`docs/roles-and-data.md`](docs/roles-and-data.md#order-of-writes-in-multi-step-workflows).
-- **Locking is process-local.** JSON repository read-modify-write operations are serialized using per-file re-entrant locks (#166). These locks are shared between repository instances within one server process, but not between separate processes or containers. Multi-file workflows do not provide database-style atomic transactions.- **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
+- **Locking is process-local.** JSON repository read-modify-write operations are serialized using per-file re-entrant locks (#166). These locks are shared between repository instances within one server process, but not between separate processes or containers. Multi-file workflows do not provide database-style atomic transactions.
+- **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
 - **An owner cannot edit a restaurant they created.** Creating a restaurant does not link it to the creator, so only an admin can change it afterwards.
 - **No order-status or cancel buttons on the web pages.** Use `/docs` or another API client.
 - **No payment step.** Orders record a total, but nothing is charged.
