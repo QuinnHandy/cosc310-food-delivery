@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Delivery - Admin Reports</title>
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+    <h1>Admin reports</h1>
+    <p><a href="/">Back to restaurants</a></p>
+    <p id="session-bar"></p>
+    <p id="reports-notice" role="status"></p>
+
+    <section id="reports" hidden>
+        <h2>Orders by status</h2>
+        <p id="counts-status" role="status"></p>
+        <div id="counts-table"></div>
+
+        <h2>Revenue by restaurant (delivered orders)</h2>
+        <p id="revenue-status" role="status"></p>
+        <div id="revenue-table"></div>
+
+        <h2>Top items</h2>
+        <p id="top-items-status" role="status"></p>
+        <div id="top-items-table"></div>
+    </section>
+
+    <script src="/static/api.js"></script>
+    <script src="/static/session.js"></script>
+    <script src="/static/order-view.js"></script>
+    <script src="/static/admin.js"></script>
+</body>
+
+</html>

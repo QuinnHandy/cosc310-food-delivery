@@ -34,10 +34,24 @@ function renderSessionBar() {
     window.location.href = "/account?message=" + encodeURIComponent("You have signed out.");
   });
   bar.append(account, " ");
-  if (session.role === "customer") {
+  // The page each role works from, besides the restaurant list.
+  const rolePages = {
+    customer: ["/orders", "My orders"],
+    restaurant_owner: ["/restaurant-orders", "Restaurant orders"],
+    driver: ["/driver", "My deliveries"],
+    admin: ["/admin", "Reports"],
+  };
+  if (rolePages[session.role]) {
+    const [href, text] = rolePages[session.role];
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = text;
+    bar.append(link, " ");
+  }
+  if (session.role === "admin") {
     const orders = document.createElement("a");
-    orders.href = "/orders";
-    orders.textContent = "My orders";
+    orders.href = "/restaurant-orders";
+    orders.textContent = "Restaurant orders";
     bar.append(orders, " ");
   }
   bar.append(signOut);

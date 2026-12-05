@@ -46,6 +46,9 @@ The images are built for `linux/amd64`. Docker Desktop on Apple Silicon runs the
 | <http://localhost:8080/account> | Sign in and out, register, manage a profile |
 | <http://localhost:8080/orders> | Order history |
 | <http://localhost:8080/owner> | Restaurant and menu management (owner or admin) |
+| <http://localhost:8080/restaurant-orders> | A restaurant's orders: status filter, next status, cancel, create a delivery and assign a driver (owner or admin) |
+| <http://localhost:8080/driver> | A driver's deliveries, marked picked up and delivered |
+| <http://localhost:8080/admin> | Admin reports: orders by status, revenue by restaurant, top items |
 | <http://localhost:8000/docs> | Swagger UI for every API endpoint; use **Authorize** with a token from `POST /auth/login` |
 
 ### Demo accounts
@@ -109,9 +112,26 @@ Each scenario starts from fresh data. Run `docker compose down -v && docker comp
 3. As `admin@foodapp.test`, view customer 4 and their orders (`GET /customers/4`, `GET /customers/4/orders`).
 4. As `alice@foodapp.test`, `GET /orders/2` (Bob's order) returns `403`.
 
-<!-- TODO before m3-release: add scenarios for owner status updates (#147), cancelling (#148)
-     and the driver workflow (#151, #152, #156, #157) once they merge. Orders 8-13 are
-     already waiting at each step. -->
+**F. Order status updates (restaurant owner)**
+1. Sign in as `owner1@foodapp.test` and open `/restaurant-orders`. Only Golden Dragon is offered, and its orders are listed newest first. Pick **Placed** in the status filter to see only order 12.
+2. Order 12 offers **Accept** and **Cancel order**; order 11 (`accepted`) offers **Start preparing**. Each order only ever offers its next step.
+3. Click **Accept** on order 12, then **Start preparing**, then **Mark ready for pickup**. The status and its history update each time.
+4. In Swagger, `PATCH /orders/12/status` with `{"status": "accepted"}` now returns `409`, naming both statuses. As owner2, the same call returns `403`.
+
+**G. Cancelling (customer, owner)**
+1. Sign in as `alice@foodapp.test`, open `/orders` and click order 13 (`placed`). Click **Cancel order**: it becomes `cancelled` and the button goes away.
+2. Sign in as `bob@foodapp.test` and open order 10 (`preparing`): there is no Cancel button. In Swagger, `POST /orders/10/cancel` as Bob returns `409`.
+3. As owner1 on `/restaurant-orders`, **Cancel order** on order 11 (`accepted`) also works.
+
+**H. Delivery (owner, driver, customer)**
+1. Sign in as `owner2@foodapp.test`, open `/restaurant-orders` and find order 9 (`ready_for_pickup`). Click **Create delivery**, enter driver ID `7` (driver1) and click **Assign driver**. Driver ID `4` (a customer) is refused with `422`.
+2. Sign in as `driver1@foodapp.test` and open `/driver`. Order 9 is listed with its delivery address, next to driver1's finished deliveries. Click **Picked up**, then **Delivered**.
+3. Sign in as `alice@foodapp.test`: on `/orders`, order 9 is `delivered`, with its delivery status and driver.
+4. Sign in as `driver2@foodapp.test`: order 8 is already picked up and offers **Delivered**.
+
+**I. Reports (admin)**
+1. Sign in as `admin@foodapp.test` and open `/admin`: orders by status, revenue by restaurant (delivered orders only, without the delivery fee) and the top items.
+2. Signed in as any other role, the page says reports are for admins only, and `GET /reports/order-status-counts` returns `403`.
 
 ## 4. Release details
 

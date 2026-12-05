@@ -48,7 +48,7 @@ def test_login_returns_token_user_and_role(client):
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"token", "user_id", "role"}
+    assert set(body) == {"token", "user_id", "role", "restaurant_id"}
     assert (body["user_id"], body["role"]) == (4, "customer")
     saved = json.loads((tmp_path / "sessions.json").read_text(encoding="utf-8"))
     assert [(s["token"], s["user_id"]) for s in saved] == [(body["token"], 4)]

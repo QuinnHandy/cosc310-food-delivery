@@ -5,7 +5,7 @@
 // user may do; this file only passes the token along and shows the API's error messages.
 
 const TOKEN_KEY = "authToken";
-const SESSION_KEY = "authSession"; // {email, role, user_id}, only used to show who is signed in
+const SESSION_KEY = "authSession"; // {email, role, user_id, restaurant_id}, used to show who is signed in
 
 // localStorage can be blocked (private mode, strict settings). Then the user just looks
 // signed out and the API answers 401, which the page reports.
@@ -30,7 +30,7 @@ const Auth = {
   token() {
     return storageGet(TOKEN_KEY);
   },
-  // {email, role, user_id} for the signed-in user, or null.
+  // {email, role, user_id, restaurant_id} for the signed-in user, or null.
   session() {
     try {
       return JSON.parse(storageGet(SESSION_KEY)) || null;
@@ -40,7 +40,15 @@ const Auth = {
   },
   save(login, email) {
     storageSet(TOKEN_KEY, login.token);
-    storageSet(SESSION_KEY, JSON.stringify({ email, role: login.role, user_id: login.user_id }));
+    storageSet(
+      SESSION_KEY,
+      JSON.stringify({
+        email,
+        role: login.role,
+        user_id: login.user_id,
+        restaurant_id: login.restaurant_id ?? null,
+      })
+    );
   },
   clear() {
     storageSet(TOKEN_KEY, null);
@@ -211,6 +219,77 @@ const API = {
   },
   getOrder(orderId) {
     return request("GET", `/orders/${orderId}`, { auth: true, fallback: "Could not load the order" });
+  },
+  cancelOrder(orderId) {
+    return request("POST", `/orders/${orderId}/cancel`, { auth: true, fallback: "Could not cancel the order" });
+  },
+  // The order's newest delivery. A 404 means the order has no delivery yet.
+  getOrderDelivery(orderId) {
+    return request("GET", `/orders/${orderId}/delivery`, {
+      auth: true,
+      fallback: "Could not load the delivery",
+    });
+  },
+
+  // ---- Restaurant orders and deliveries (owner of the restaurant, or admin) ----
+  getRestaurantOrders(restaurantId, status) {
+    const query = status ? `?${new URLSearchParams({ status })}` : "";
+    return request("GET", `/restaurants/${restaurantId}/orders${query}`, {
+      auth: true,
+      fallback: "Could not load the restaurant's orders",
+    });
+  },
+  updateOrderStatus(orderId, status) {
+    return request("PATCH", `/orders/${orderId}/status`, {
+      body: { status },
+      auth: true,
+      fallback: "Could not change the order status",
+    });
+  },
+  createDelivery(orderId) {
+    return request("POST", `/orders/${orderId}/delivery`, {
+      auth: true,
+      fallback: "Could not create the delivery",
+    });
+  },
+  assignDriver(deliveryId, driverId) {
+    return request("PATCH", `/deliveries/${deliveryId}/driver`, {
+      body: { driver_id: driverId },
+      auth: true,
+      fallback: "Could not assign the driver",
+    });
+  },
+
+  // ---- Deliveries (signed-in driver) ----
+  getMyDeliveries() {
+    return request("GET", "/deliveries/me", { auth: true, fallback: "Could not load your deliveries" });
+  },
+  updateDeliveryStatus(deliveryId, status) {
+    return request("PATCH", `/deliveries/${deliveryId}/status`, {
+      body: { status },
+      auth: true,
+      fallback: "Could not update the delivery",
+    });
+  },
+
+  // ---- Reports (admin) ----
+  getOrderStatusCounts() {
+    return request("GET", "/reports/order-status-counts", {
+      auth: true,
+      fallback: "Could not load order counts",
+    });
+  },
+  getRevenueByRestaurant() {
+    return request("GET", "/reports/revenue-by-restaurant", {
+      auth: true,
+      fallback: "Could not load revenue by restaurant",
+    });
+  },
+  getTopItems(limit = 10) {
+    return request("GET", `/reports/top-items?${new URLSearchParams({ limit })}`, {
+      auth: true,
+      fallback: "Could not load the top items",
+    });
   },
 
   // ---- Profile (signed-in customer) ----

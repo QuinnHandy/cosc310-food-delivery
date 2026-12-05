@@ -160,7 +160,7 @@ The older M1 draft listed address, delivery estimates, ratings, restaurant-speci
 ### Authentication and customer models
 
 - `LoginRequest`: `email: str`, `password: str` (non-empty).
-- `LoginResponse`: `token: str`, `user_id: int`, `role` (`customer`, `restaurant_owner`, or `admin`).
+- `LoginResponse`: `token: str`, `user_id: int`, `role` (`customer`, `restaurant_owner`, `driver` or `admin`), `restaurant_id: int | null` (the owner's restaurant; null for other roles).
 - `MessageResponse`: `message: str`.
 - `CustomerCreate`: required `name: str` (non-blank), `email: str` (valid, unique), `password: str` (at least 8 characters). Optional `phone` and `delivery_address` default to empty strings. Unknown fields, including `role`, are rejected with 422; new accounts are always customers.
 - `CustomerUpdate`: optional `name`, `phone`, `delivery_address`. Omitted fields and fields explicitly set to `null` remain unchanged. `name` and `delivery_address` cannot be blank if set; `phone` may be empty. Other fields (`email`, `role`, `is_active`, `id`, etc.) are rejected with 422.
@@ -320,10 +320,10 @@ Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `qua
 #### `POST /auth/login`
 
 - **Access:** Public. **Request:** `LoginRequest` JSON, for example `{"email":"alice@foodapp.test","password":"Password123!"}`.
-- **Response 200:** `LoginResponse` with `token`, `user_id`, `role`.
+- **Response 200:** `LoginResponse` with `token`, `user_id`, `role`, `restaurant_id`.
 
 ```json
-{"token":"<generated-session-token>","user_id":4,"role":"customer"}
+{"token":"<generated-session-token>","user_id":4,"role":"customer","restaurant_id":null}
 ```
 
 - **Errors:** 401 incorrect email/password (identical message, `unauthorized`), 403 valid credentials for a deactivated account (`forbidden`), 422 malformed or missing request fields, 500 storage error.

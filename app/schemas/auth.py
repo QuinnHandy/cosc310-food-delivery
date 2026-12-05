@@ -22,6 +22,10 @@ class LoginResponse(BaseModel):
     token: str = Field(description="Send this as 'Authorization: Bearer <token>'.")
     user_id: int = Field(description="ID of the signed-in user.")
     role: UserRole = Field(description="Role of the signed-in user.")
+    restaurant_id: int | None = Field(
+        default=None,
+        description="The restaurant a `restaurant_owner` manages; null for every other role.",
+    )
 
 
 class Session(BaseModel):

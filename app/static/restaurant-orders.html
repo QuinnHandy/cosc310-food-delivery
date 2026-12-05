@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Delivery - Restaurant Orders</title>
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+    <h1>Restaurant orders</h1>
+    <p><a href="/owner">Back to restaurant management</a></p>
+    <p id="session-bar"></p>
+
+    <form id="ro-filters">
+        <label>Restaurant:
+            <select id="ro-restaurant"></select>
+        </label>
+        <label>Status:
+            <select id="ro-status">
+                <option value="">All</option>
+                <option value="placed">Placed</option>
+                <option value="accepted">Accepted</option>
+                <option value="preparing">Preparing</option>
+                <option value="ready_for_pickup">Ready for pickup</option>
+                <option value="out_for_delivery">Out for delivery</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </label>
+        <button type="submit" id="ro-refresh">Show orders</button>
+    </form>
+
+    <p id="ro-status-msg" role="status"></p>
+    <ul id="ro-list"></ul>
+
+    <script src="/static/api.js"></script>
+    <script src="/static/session.js"></script>
+    <script src="/static/order-view.js"></script>
+    <script src="/static/restaurant-orders.js"></script>
+</body>
+
+</html>
