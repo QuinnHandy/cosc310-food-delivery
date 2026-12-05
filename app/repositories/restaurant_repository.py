@@ -1,12 +1,7 @@
 from pathlib import Path
 
 from app.core.errors import NotFoundError
-from app.repositories.json_store import (  # noqa: F401  (re-exported for existing imports)
-    DataAccessError,
-    JsonStore,
-    next_id,
-    write_json_atomic,
-)
+from app.repositories.json_store import JsonStore, next_id
 from app.schemas.restaurant import Restaurant, RestaurantCreate, RestaurantUpdate
 
 

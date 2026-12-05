@@ -7,7 +7,7 @@ checkout recalculates them again.
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 MAX_QUANTITY = 20
 
@@ -43,6 +43,8 @@ class Cart(BaseModel):
 
 class CartItemAdd(BaseModel):
     """Request body for adding a menu item to the cart. There is no price field on purpose."""
+    # Reject unexpected client fields instead of silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
 
     menu_item_id: int = Field(strict=True, description="ID of the menu item to add.")
     quantity: int = Field(
@@ -56,6 +58,8 @@ class CartItemAdd(BaseModel):
 
 class CartItemUpdate(BaseModel):
     """Request body for setting the quantity of an item already in the cart."""
+    # Reject unexpected client fields instead of silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
 
     quantity: int = Field(
         strict=True, ge=1, le=MAX_QUANTITY, description=f"New quantity, 1 to {MAX_QUANTITY}."

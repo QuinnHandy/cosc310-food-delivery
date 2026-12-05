@@ -5,11 +5,8 @@ from pydantic import ValidationError
 
 from app.core.config import PROJECT_ROOT
 from app.core.security import verify_password
-from app.repositories.restaurant_repository import (
-    DataAccessError,
-    RestaurantNotFoundError,
-    RestaurantRepository,
-)
+from app.core.errors import DataAccessError
+from app.repositories.restaurant_repository import RestaurantNotFoundError, RestaurantRepository
 from app.repositories.user_repository import (
     DuplicateEmailError,
     UserNotFoundError,

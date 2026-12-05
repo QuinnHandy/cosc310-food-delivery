@@ -3,13 +3,12 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.repositories.json_store import locked_json_file
-from app.repositories.restaurant_repository import (
-    DataAccessError,
-    RestaurantRepository,
+from app.core.errors import DataAccessError
+from app.repositories.json_store import (
+    locked_json_file,
     write_json_atomic,
 )
-from app.schemas.user import User, UserCreateRecord, UserRole, UserUpdate
+from app.repositories.restaurant_repository import RestaurantRepository
 
 
 class UserNotFoundError(Exception):

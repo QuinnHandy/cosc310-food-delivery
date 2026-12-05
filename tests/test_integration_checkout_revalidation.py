@@ -59,6 +59,10 @@ def test_item_made_unavailable_before_checkout_is_refused_and_nothing_is_written
     client, h = app_data.client, app_data.headers
     cart_before = fill_cart(client, h["customer"])
 
+    # Capture the persisted cart before the checkout attempt.
+    cart_file = app_data.data_dir / "carts.json"
+    stored_cart_before = cart_file.read_bytes()
+
     off = client.patch("/restaurants/1/menu/items/2", json={"is_available": False}, headers=h["owner1"])
     assert off.status_code == 200
 
@@ -66,6 +70,8 @@ def test_item_made_unavailable_before_checkout_is_refused_and_nothing_is_written
     assert response.status_code == 409
     assert "Vegetable Spring Rolls" in response.json()["detail"]
     assert stored_orders(app_data) == []
+    # A rejected checkout must not modify the persisted cart.
+    assert cart_file.read_bytes() == stored_cart_before
 
     # The cart is untouched, so the customer can fix it and try again.
     cart_after = client.get("/cart", headers=h["customer"]).json()

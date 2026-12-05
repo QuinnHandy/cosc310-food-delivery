@@ -3,7 +3,6 @@ from decimal import Decimal
 from app.core.errors import (
     BusinessRuleError,
     ConflictError,
-    ForbiddenError,
     NotFoundError,
 )
 from app.repositories.cart_repository import CartRepository
@@ -67,13 +66,13 @@ class CartService:
         """Returns the customer's active cart, creating an empty one the first time."""
         return self.to_response(self._active_cart(customer))
 
-    def get_active_cart(self, customer: User) -> Cart:
-        """The stored active cart (created if missing), for other services such as checkout."""
-        return self._active_cart(customer)
-
     def find_active_cart(self, customer: User) -> Cart | None:
-        """The stored active cart, or None. Unlike get_active_cart this never creates (writes) one,
-        so checkout can refuse an empty cart without touching the cart file."""
+        """Return an existing active cart without creating one.
+
+        Checkout uses this read-only lookup so an empty cart
+        can be rejected without modifying stored data.
+        """
+
         customer = self._customers.require_active_customer(customer)
         return self._carts.get_active_for_customer(customer.id)
 
