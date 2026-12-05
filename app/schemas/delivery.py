@@ -57,3 +57,23 @@ class Delivery(BaseModel):
     updated_at: datetime = Field(
         description="When the delivery was last updated (UTC).",
     )
+
+
+class DriverAssignment(BaseModel):
+    """Request body for PATCH /deliveries/{delivery_id}/driver (#154)."""
+
+    driver_id: int = Field(
+        ge=1,
+        description="ID of an active user with the 'driver' role.",
+    )
+
+
+class DeliveryStatusUpdate(BaseModel):
+    """Request body for PATCH /deliveries/{delivery_id}/status (#156, #157)."""
+
+    status: DeliveryStatus = Field(
+        description=(
+            "The new delivery status: 'picked_up' (from 'assigned') or "
+            "'delivered' (from 'picked_up'). Any other step is refused with 409."
+        ),
+    )
