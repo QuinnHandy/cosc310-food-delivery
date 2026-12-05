@@ -1,8 +1,8 @@
-# API Contract — Milestones 1 and 2
+# API Contract — Milestones 1 to 3
 
-Version 2 | COSC 310 Food Delivery, Team 11
+Version 3 | COSC 310 Food Delivery, Team 11
 
-This contract describes the implemented API as of Milestone 2. It must agree with the FastAPI routes, Pydantic schemas, automated tests, and interactive OpenAPI documentation at [`/docs`](http://127.0.0.1:8000/docs). Update the contract whenever an API endpoint or behavior changes.
+This contract describes the implemented API as of Milestone 3 (`main`). Roles and what each one may do are in [`roles-and-data.md`](roles-and-data.md). It must agree with the FastAPI routes, Pydantic schemas, automated tests, and interactive OpenAPI documentation at [`/docs`](http://127.0.0.1:8000/docs). Update the contract whenever an API endpoint or behavior changes.
 
 ## General rules
 
@@ -24,7 +24,7 @@ This contract describes the implemented API as of Milestone 2. It must agree wit
 | `401` | Missing/invalid bearer token or incorrect login credentials |
 | `403` | Signed-in user lacks access, or the account is deactivated |
 | `404` | Requested restaurant, menu item, customer, cart line, order, or delivery does not exist |
-| `409` | Conflict, such as duplicate email, unavailable item, mixed-restaurant cart, empty checkout, or an already-deactivated account |
+| `409` | Conflict, such as duplicate email, unavailable item, mixed-restaurant cart, empty checkout, an already-deactivated account, an order status change that is not allowed from the current status, or a delivery that cannot be created, assigned or moved |
 | `422` | Invalid request data, or an application business-rule validation error |
 | `500` | Stored application data cannot be accessed |
 
@@ -56,6 +56,7 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 | Customer | Signed-in, active customer |
 | Admin | Signed-in, active administrator |
 | Owner/admin | Active restaurant owner or administrator; owner must own the restaurant identified by the path when one is specified |
+| Driver | Signed-in `driver` account. No endpoint in this version accepts a driver token except sign-out; the delivery endpoints are planned (see *Planned, not yet implemented*) |
 | Customer/owner/admin | Active customer (own orders only), active restaurant owner (orders placed at their own restaurant only) or active administrator (any order) |
 | Driver | Signed-in, active driver |
 | Delivery viewers | The order's customer, the owner of the order's restaurant, the assigned driver, or an administrator |
@@ -105,6 +106,7 @@ An active customer must be rechecked against stored account state. Owners may ch
 | PATCH | `/deliveries/{delivery_id}/driver` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
 | PATCH | `/deliveries/{delivery_id}/status` | Assigned driver/admin | 200 | 401, 403, 404, 409, 422 |
 | GET | `/reports/order-status-counts` | Admin | 200 | 401, 403 |
+| GET | `/reports/revenue-by-restaurant` | Admin | 200 | 401, 403 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -270,6 +272,7 @@ Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `qua
 - **Access:** Owner/admin. **Request:** `RestaurantCreate` JSON, for example `{"name":"Pasta Place","cuisine":"Italian"}`.
 - **Response 201:** Created `Restaurant` with server-generated `id`.
 - **Errors:** 401 unauthenticated, 403 wrong role/deactivated, 422 invalid or missing fields, 500 storage error.
+- **Rules:** The new restaurant is not linked to the owner who created it. In this version an owner who creates a restaurant gets `403` when editing it or its menu, and only an admin can change it.
 
 #### `PATCH /restaurants/{restaurant_id}`
 
@@ -322,7 +325,7 @@ Each `OrderLine` has `menu_item_id: int`, `name: str`, `unit_price: float`, `qua
 ```
 
 - **Errors:** 401 incorrect email/password (identical message, `unauthorized`), 403 valid credentials for a deactivated account (`forbidden`), 422 malformed or missing request fields, 500 storage error.
-- **Rules:** Emails are matched case-insensitively. A successful login creates a session in `data/sessions.json`.
+- **Rules:** Emails are matched case-insensitively. A successful login creates a session in `data/sessions.json`. Session tokens do not expire on their own; a token stops working when it is revoked by `POST /auth/logout` or when its account is deactivated.
 
 #### `POST /auth/logout`
 
@@ -464,15 +467,15 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 
 - **Access:** Restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; JSON body `{"status": "accepted" | "preparing" | "ready_for_pickup"}`. Any other field is rejected.
 - **Response 200:** The updated `Order`, with the new `status` and one more entry at the end of `status_history`.
-- **Errors:** 401 missing token; 403 a customer or driver, an owner for another restaurant, or a deactivated account; 404 order not found; 409 the change is not allowed from the order's current status (skipped or reversed step, or any change to `delivered` or `cancelled`), with a message naming both statuses; 422 invalid body, or a status outside the three kitchen steps (`out_for_delivery` and `delivered` come from the delivery workflow, `cancelled` from `POST /orders/{order_id}/cancel`); 500 storage error.
-- **Rules:** The checks run in this order, so a 409 never reveals the status of an order the caller cannot touch: (1) the order exists (404); (2) the caller may touch it, which is a restaurant owner for their own restaurant, or an admin (403); (3) the change is in the transition table (409); (4) the caller's role may make the change (403). Only `status` and `status_history` change. Items, prices, totals and address stay as they were at checkout.
+- **Errors:** 401 missing token; 403 a customer or driver (refused before the order is looked up), an owner for another restaurant, or a deactivated account; 404 order not found; 409 the change is not allowed from the order's current status (skipped or reversed step, or any change to `delivered` or `cancelled`), with a message naming both statuses; 422 invalid body, or a status outside the three kitchen steps (`out_for_delivery` and `delivered` come from the delivery workflow, `cancelled` from `POST /orders/{order_id}/cancel`); 500 storage error.
+- **Rules:** The checks run in this order, so a 409 never reveals the status of an order the caller cannot touch: (1) the route's role check (customers and drivers get 403 without the order being looked up); (2) the order exists (404); (3) the caller may change this order: an owner only for their own restaurant, an admin any order (403); (4) the change is in the transition table (409); (5) the caller's role is allowed for that change (403; the owner and admin roles on this route always pass this step). Only `status` and `status_history` change. Items, prices, totals and address stay as they were at checkout.
 
 #### `POST /orders/{order_id}/cancel`
 
 - **Access:** Customer (own order only), restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; no body.
 - **Response 200:** The `Order` with `status: "cancelled"` and one more entry at the end of `status_history`. The snapshot is still returned in full by `GET /orders/{order_id}` and the order lists.
-- **Errors:** 401 missing token; 403 a deactivated account, another customer's order, or another restaurant's order; 404 order not found; 409 the order is `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or already `cancelled`, with a message naming both statuses; 500 storage error.
-- **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules.
+- **Errors:** 401 missing token; 403 a driver or deactivated account, another customer's order, or another restaurant's order (the ownership check comes before the status check, so a 403 never reveals it); 404 order not found; 409 the order is `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or already `cancelled`, with a message naming both statuses; 500 storage error.
+- **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules. Cancelling does not yet affect a delivery, because the delivery workflow is not built.
 
 ### Deliveries
 
@@ -537,6 +540,29 @@ Item descriptions are not stored because no page shows them. If a page needs one
 - **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 500 storage error.
 - **Rules:** With no orders (an empty or missing `orders.json`), every count is `0` and `total` is `0`. Delivered and cancelled orders are counted like any other. The report only reads; it never changes an order.
 
+#### `GET /reports/revenue-by-restaurant`
+
+- **Access:** Admin only. **Request:** No path or query parameters and no body.
+- **Response 200:** A list with one row per restaurant that has a delivered order, for example `[{"restaurant_id": 2, "restaurant_name": "Pho Saigon", "order_count": 3, "revenue": 112.5}, {"restaurant_id": 1, "restaurant_name": "Golden Dragon", "order_count": 4, "revenue": 96.0}]`. `restaurant_name` is the name saved on the restaurant's most recent delivered order. `revenue` is in dollars, rounded to cents.
+- **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 500 storage error.
+- **Rules:** Only `delivered` orders count; cancelled and in-progress orders do not. `revenue` is the sum of each order's `subtotal` (the food), not the `total`, so the delivery fee is left out. The list is sorted by revenue, highest first, and restaurants with the same revenue are sorted by `restaurant_id`, lowest first. With no delivered orders the response is `200` and `[]`. The report only reads; it never changes an order.
+
+## Planned, not yet implemented
+
+These sections are placeholders so the contract stays complete. Nothing below exists in the running API yet, and no route, schema or test should be written from this text alone.
+
+### Deliveries (#153–#157): TODO
+
+- **Status:** The `Delivery` model and `DeliveryRepository` exist (#152). The delivery service, routes and driver workflow are not built.
+- **TODO:** Endpoints for a driver to see and take an assignment, mark pickup and delivery, and the owner/admin assignment step. Each needs access, request/response models, errors (401/403/404/409/422/500) and its write order (see `roles-and-data.md`).
+- **TODO:** Which order statuses each delivery step may set, and what happens to a delivery when its order is cancelled (#148).
+
+### Reports: most-ordered items (#160): TODO
+
+- **Status:** Not built. The order-status counts report (#161) and the revenue-by-restaurant report (#159) exist and are documented under "Reports" above.
+- **TODO:** Endpoint, access, request parameters and response shape.
+- **TODO:** Which orders count, and the tie-breaking rule for equal results. These must be stated before the report is written, per #187.
+
 ## Where rules are implemented
 
 | Concern | Implementation |
@@ -551,7 +577,7 @@ Item descriptions are not stored because no page shows them. If a page needs one
 | Order listing/ownership | `app/services/order_service.py` |
 | Order status transitions (which change, by whom) | `STATUS_TRANSITIONS` in `app/services/order_service.py`; applied by `OrderService.change_status` |
 | Delivery creation, assignment, visibility and progress | `DELIVERY_TRANSITIONS` and `DeliveryService` in `app/services/delivery_service.py`; order changes go through `OrderService.change_status` |
-| Reports (order counts by status) | `ReportService` in `app/services/report_service.py` |
+| Reports (order counts by status, revenue by restaurant) | `ReportService` in `app/services/report_service.py` |
 | Domain exception-to-HTTP mapping | `app/core/errors.py` and `app/main.py` |
 | JSON persistence and per-file write locks | `app/repositories/` (`JsonStore.locked()`); single process only |
 

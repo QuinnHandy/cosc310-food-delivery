@@ -42,3 +42,101 @@ def test_the_report_does_not_change_the_orders(tmp_path):
     before = (tmp_path / "orders.json").read_bytes()
     service.order_status_counts()
     assert (tmp_path / "orders.json").read_bytes() == before
+
+
+# ---- ReportService.revenue_by_restaurant (#159) ----
+
+
+from test_order_service import make_draft as _draft  # noqa: E402
+
+
+def revenue_service(tmp_path, *orders) -> ReportService:
+    """Saves (status, restaurant_id, unit_price, quantity[, name]) orders and returns the service."""
+    repo = OrderRepository(tmp_path / "orders.json")
+    for status, restaurant_id, unit_price, quantity, *name in orders:
+        draft = _draft(unit_price=unit_price, quantity=quantity, restaurant_id=restaurant_id)
+        if name:
+            draft = draft.model_copy(update={"restaurant_name": name[0]})
+        order = repo.add(draft)
+        if status != S.placed:
+            repo.update_status(order.id, status, changed_by=1)
+    return ReportService(repo)
+
+
+def test_no_orders_gives_an_empty_revenue_list(tmp_path):
+    assert revenue_service(tmp_path).revenue_by_restaurant() == []
+
+
+def test_only_delivered_orders_count(tmp_path):
+    service = revenue_service(
+        tmp_path,
+        (S.delivered, 1, 10.0, 1),
+        (S.cancelled, 1, 10.0, 1),
+        (S.placed, 1, 10.0, 1),
+        (S.accepted, 1, 10.0, 1),
+        (S.preparing, 1, 10.0, 1),
+        (S.ready_for_pickup, 1, 10.0, 1),
+        (S.out_for_delivery, 1, 10.0, 1),
+    )
+    [row] = service.revenue_by_restaurant()
+    assert (row.order_count, row.revenue) == (1, 10.0)
+
+
+def test_a_restaurant_with_no_delivered_order_is_left_out(tmp_path):
+    service = revenue_service(tmp_path, (S.delivered, 1, 10.0, 1), (S.cancelled, 2, 99.0, 1))
+    assert [row.restaurant_id for row in service.revenue_by_restaurant()] == [1]
+
+
+def test_orders_are_grouped_by_restaurant_with_count_and_revenue(tmp_path):
+    service = revenue_service(
+        tmp_path,
+        (S.delivered, 1, 10.0, 2),  # 20.00
+        (S.delivered, 1, 5.0, 1),  # 5.00
+        (S.delivered, 2, 7.5, 2),  # 15.00
+    )
+    rows = {row.restaurant_id: row for row in service.revenue_by_restaurant()}
+    assert (rows[1].order_count, rows[1].revenue) == (2, 25.0)
+    assert (rows[2].order_count, rows[2].revenue) == (1, 15.0)
+
+
+def test_revenue_is_the_subtotal_without_the_delivery_fee(tmp_path):
+    [row] = revenue_service(tmp_path, (S.delivered, 1, 10.0, 1)).revenue_by_restaurant()
+    assert row.revenue == 10.0  # the order total is 14.99
+
+
+def test_sorted_by_revenue_descending(tmp_path):
+    service = revenue_service(
+        tmp_path, (S.delivered, 1, 5.0, 1), (S.delivered, 2, 50.0, 1), (S.delivered, 3, 20.0, 1)
+    )
+    assert [row.restaurant_id for row in service.revenue_by_restaurant()] == [2, 3, 1]
+
+
+def test_ties_are_broken_by_restaurant_id_ascending(tmp_path):
+    service = revenue_service(
+        tmp_path, (S.delivered, 3, 10.0, 1), (S.delivered, 1, 10.0, 1), (S.delivered, 2, 10.0, 1)
+    )
+    assert [row.restaurant_id for row in service.revenue_by_restaurant()] == [1, 2, 3]
+
+
+def test_the_name_is_the_snapshot_on_the_most_recent_delivered_order(tmp_path):
+    service = revenue_service(
+        tmp_path,
+        (S.delivered, 1, 10.0, 1, "Old Name"),
+        (S.delivered, 1, 10.0, 1, "New Name"),
+        (S.cancelled, 1, 10.0, 1, "Cancelled Name"),
+    )
+    [row] = service.revenue_by_restaurant()
+    assert row.restaurant_name == "New Name"
+
+
+def test_cents_add_up_exactly(tmp_path):
+    service = revenue_service(tmp_path, *[(S.delivered, 1, 0.1, 1)] * 3)
+    [row] = service.revenue_by_restaurant()
+    assert row.revenue == 0.3
+
+
+def test_the_revenue_report_does_not_change_the_orders(tmp_path):
+    service = revenue_service(tmp_path, (S.delivered, 1, 10.0, 1), (S.placed, 2, 5.0, 1))
+    before = (tmp_path / "orders.json").read_bytes()
+    service.revenue_by_restaurant()
+    assert (tmp_path / "orders.json").read_bytes() == before

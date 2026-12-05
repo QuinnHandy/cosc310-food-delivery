@@ -14,6 +14,16 @@ Milestone 2 extends the Milestone 1 restaurant browsing and management features 
 - **Order history:** Customers can view their own orders; administrators can view customers' orders. Orders retain the item names and prices recorded at checkout.
 - **Consistent errors:** Expected application errors are translated into HTTP responses by a central handler, with a human-readable `detail` and a machine-readable `code`.
 
+## Milestone 3 — Release and Order Workflow
+
+Milestone 3 packages the app for the TA and adds order handling after checkout:
+
+- **Docker release:** `backend` and `frontend` (nginx) images, a compose file, and export and dry-run scripts. See [Run with Docker](#run-with-docker).
+- **Order status:** Restaurant owners accept, prepare and mark orders ready for pickup (`PATCH /orders/{order_id}/status`). Customers, owners and admins can cancel an order while it is `placed` or `accepted` (`POST /orders/{order_id}/cancel`).
+- **Order history:** Each order keeps a `status_history` with the status, time and user ID of every change. Orders also store the customer's name and phone from checkout.
+- **Drivers:** A `driver` role and two demo driver accounts exist. The delivery workflow is **not built yet**, so drivers can only sign in and out. See [Known limitations](#known-limitations).
+- **Roles and data:** [`docs/roles-and-data.md`](docs/roles-and-data.md) gives the role matrix, sign-in rules, snapshot rules, and the write order of each workflow.
+
 ## Requirements
 
 - Python 3.13 or newer
@@ -82,7 +92,7 @@ scripts/export-images.sh m3-release      # builds from a clean checkout of the t
 scripts/dry-run-release.sh release       # the TA's steps from the .tar files, then ~30 checks across every role
 ```
 
-`export-images.sh` takes any tag, branch or SHA (e.g. `HEAD` before tagging). It never includes uncommitted changes, and `release/MANIFEST.txt` records the commit and the SHA-256 of each file for the Canvas PDF. `dry-run-release.sh` deletes the local `m3` images first, so only the `.tar` files can provide them. It then runs `docker load` and `docker compose up` in an empty folder on ports 18080/18000. It signs in as each role, places an order, changes a menu, checks permissions, restarts to confirm data survives, and cleans up. Add `--keep` to leave it running. CI runs both scripts on every push (`docker-dry-run` job).
+`export-images.sh` takes any tag, branch or SHA (e.g. `HEAD` before tagging). It never includes uncommitted changes, and `release/MANIFEST.txt` records the commit and the SHA-256 of each file for the Canvas PDF. `dry-run-release.sh` deletes the local `m3` images first, so only the `.tar` files can provide them. It then runs `docker load` and `docker compose up` in an empty folder on ports 18080/18000. It signs in as the customer, both owners, the admin and the deactivated customer, places an order, changes a menu, checks permissions, restarts to confirm data survives, and cleans up. The driver role is not checked yet because no driver workflow exists. Add `--keep` to leave it running. The script runs 32 checks and prints `DRY RUN PASSED` on success. CI runs both scripts on every push (`docker-dry-run` job).
 
 To build without exporting: `docker compose -f docker-compose.yml -f docker-compose.build.yml build`.
 
@@ -152,9 +162,21 @@ Example request:
 
 Successful sign-in returns a JSON object containing `token`, `user_id`, and `role`. `POST /auth/logout` invalidates that token. Sessions are stored in `data/sessions.json`, so they persist across server restarts unless invalidated. A deactivated account cannot sign in or use an existing token for protected endpoints.
 
+### Demo walkthrough
+
+These steps assume a fresh start (`docker compose down -v`, or an empty `data/orders.json`), so the first order is order `1`. The web pages have no order-status buttons yet, so steps 2 to 5 use `/docs`.
+
+1. **Customer places an order.** Sign in as `alice@foodapp.test` on `/account`. On `/`, add Kung Pao Chicken (Golden Dragon) to the cart and check out. The order appears on `/orders` as `placed`.
+2. **Owner accepts and prepares it.** In `/docs`, sign in as `owner1@foodapp.test`, then call `PATCH /orders/1/status` with `{"status": "accepted"}`, then `preparing`, then `ready_for_pickup`. Each response is the updated order with one more `status_history` entry.
+3. **Rules in action.** On a `placed` order, `{"status": "preparing"}` returns 409 and names both statuses. Signing in as `owner2@foodapp.test` (a different restaurant) returns 403. Signing in as Alice and calling the same route returns 403.
+4. **Customer cancels.** Alice calls `POST /orders/{order_id}/cancel` on a `placed` or `accepted` order and gets `cancelled`. On a `preparing` order the same call returns 409.
+5. **Admin sees everything.** `admin@foodapp.test` can view any order and change it, and can deactivate customers. Deactivating an already-deactivated customer returns 409.
+6. **Deactivated account.** `carol@foodapp.test` cannot sign in and gets 403.
+7. **Driver.** `driver1@foodapp.test` can sign in, but every route except sign-out returns 403 until the delivery workflow is built.
+
 ## API Endpoints
 
-The application has **36 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
+The application has **37 API operations**. For full request models, response bodies, parameter descriptions, and status codes, see [the API contract](docs/api-contract.md) and the live [`/docs`](http://127.0.0.1:8000/docs) page.
 
 **Access key:** Public = no token required; Customer = signed-in active customer; Owner/admin = a restaurant owner with permission for that restaurant, or an administrator; Admin = administrator only.
 
@@ -240,6 +262,7 @@ Delivery flow: the owner marks the order `ready_for_pickup`, creates its deliver
 | Method | Path | Access | Success | Purpose |
 |---|---|---|---|---|
 | GET | `/reports/order-status-counts` | Admin | 200 | Count the orders in each status; every status is listed, with `0` when no order has it |
+| GET | `/reports/revenue-by-restaurant` | Admin | 200 | Delivered order count and revenue (sum of subtotals) per restaurant, highest revenue first; `[]` when no order is delivered |
 
 ## Business Rules and Where They Are Enforced
 
@@ -266,7 +289,7 @@ The central handler in `app/main.py` converts expected `DomainError` subclasses 
 | 401 | `unauthorized` | Missing/invalid authentication or incorrect sign-in credentials |
 | 403 | `forbidden` | Deactivated account or insufficient permission |
 | 404 | `not_found` | Requested restaurant, menu item, customer, order, or cart item not found |
-| 409 | `conflict` | Conflicting state, such as unavailable items or an empty cart at checkout |
+| 409 | `conflict` | Conflicting state, such as unavailable items or an empty cart at checkout, or an order status change that is not allowed from the current status |
 | 422 | `business_rule` | Domain/business-rule violation, such as a missing delivery address |
 | 500 | `data_access_error` | Storage error; internal details are not exposed |
 
@@ -283,13 +306,26 @@ By default, the application stores data in the `data/` directory.
 | `data/users.json` | Accounts, roles, customer details, and password hashes |
 | `data/sessions.json` | Bearer-token sessions (created at runtime; Git-ignored) |
 | `data/carts.json` | Customer carts (created at runtime; Git-ignored) |
-| `data/orders.json` | Orders and their checkout-time snapshots |
+| `data/orders.json` | Orders, their checkout-time snapshots, and their status history |
+| `data/deliveries.json` | Delivery records. The model and repository exist, but the app does not read or write this file yet |
 
 - Passwords are saved as salted PBKDF2-SHA256 hashes, not plaintext.
-- Saved changes can survive restarting the server. JSON repositories use temporary-file replacement for writes to avoid partially written files.
+- Saved changes can survive restarting the server. JSON repositories use temporary-file replacement for writes to avoid partially written files. Order writes are also serialized with a per-file lock, which works within one server process only.
 - Record IDs are server-assigned and stable.
 - Set `APP_DATA_DIR` before starting the app to use a different data directory. For example, on macOS/Linux: `APP_DATA_DIR=/path/to/data uvicorn app.main:app --reload`.
 - API operations can change files under `data/`. To discard **uncommitted modifications to tracked sample files**, use `git restore -- data/`. This is destructive to local tracked changes and does not remove runtime-generated, Git-ignored files.
+
+## Known limitations
+
+- **No delivery workflow yet.** Drivers can sign in but cannot see, take or deliver orders (#153–#157 are not built). No order can reach `out_for_delivery` or `delivered` through the API.
+- **Reports are not built** (#159–#161).
+- **Checkout is not atomic across files.** The order is saved before the cart is closed, so a failure between the two can leave an active cart and a duplicate order is possible on retry. See [`docs/roles-and-data.md`](docs/roles-and-data.md#order-of-writes-in-multi-step-workflows).
+- **Locking is partial.** Order writes are locked within one process. Other files (users, carts, sessions, menus, restaurants) are not locked (#166), and several server processes would not share the lock.
+- **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
+- **An owner cannot edit a restaurant they created.** Creating a restaurant does not link it to the creator, so only an admin can change it afterwards.
+- **No order-status or cancel buttons on the web pages.** Use `/docs` or another API client.
+- **No payment step.** Orders record a total, but nothing is charged.
+- **Demo passwords are public.** All seeded accounts share `Password123!`. Do not use the demo data for real accounts.
 
 ## Running Tests
 
@@ -313,7 +349,7 @@ Check the patch for whitespace errors before committing:
 git diff --check
 ```
 
-Tests exercise the API, services, repositories, permissions, validation, pricing, checkout, order history, and multi-subsystem workflows. Data-writing tests use temporary files and test fixtures (including `tests/app_data_helpers.py`) so they do not alter the committed seed data. `tests/test_openapi.py` checks the documented API operations and OpenAPI response/parameter metadata.
+Tests exercise the API, services, repositories, permissions, validation, pricing, checkout, order history, order status changes, concurrent writes, and multi-subsystem workflows. The release scripts in `scripts/` need Docker and are not part of `pytest`. Data-writing tests use temporary files and test fixtures (including `tests/app_data_helpers.py`) so they do not alter the committed seed data. `tests/test_openapi.py` checks the documented API operations and OpenAPI response/parameter metadata.
 
 ## Repository Structure
 
@@ -328,20 +364,24 @@ app/
   static/           # Web frontend
   main.py           # FastAPI application and centralized error handler
 data/               # Seed and runtime JSON data
-docs/               # API contract, decision receipts, provenance
+docker/              # nginx config template for the frontend image
+docs/               # API contract, roles and data rules, decision receipts, provenance
+scripts/            # Release export and dry-run scripts
 scrum/              # Team agreement and sprint notes
 tests/              # Unit, API, OpenAPI, and integration tests
+Dockerfile.backend, Dockerfile.frontend, docker-compose*.yml  # Container images and compose files
 .github/workflows/  # GitHub Actions CI
 ```
 
 ## Continuous Integration
 
-GitHub Actions runs the Python test suite on pushes and pull requests using Python 3.13 and the dependencies in `requirements.txt`. See [`.github/workflows/tests.yml`](.github/workflows/tests.yml). PRs should pass CI and receive a teammate review before merging.
+GitHub Actions runs three jobs on pushes and pull requests: `pytests` (the Python test suite, Python 3.13, dependencies from `requirements.txt`), `docker-build` (builds both images), and `docker-dry-run` (exports the images and runs the release dry run). See [`.github/workflows/tests.yml`](.github/workflows/tests.yml). PRs should pass CI and receive a teammate review before merging.
 
 ## Project Documentation
 
-- [API contract](docs/api-contract.md) — Request/response models and status codes for Milestones 1 and 2.
-- [Role matrix](docs/role-matrix.md) — Which role may call each endpoint; checked against the code by `tests/  test_role_matrix.py`.
+- [API contract](docs/api-contract.md) — Request/response models and status codes for Milestones 1 to 3, with planned deliveries and reports marked as not built.
+- [Roles and data rules](docs/roles-and-data.md) — Role matrix, sign-in and tokens, snapshot rules, write order, and persistence limits.
+- [Role matrix](docs/role-matrix.md) — Which role may call each endpoint; checked against the code by `tests/test_role_matrix.py`.
 - [Decision receipt](docs/decision-receipt.md) — Engineering decisions and milestone evidence.
 - [Provenance](docs/PROVENANCE.md) — Record of externally assisted work.
-- [Sprint documents](scrum/) — Team process and sprint notes.
+- [Sprint documents](scrum/) — Team process and sprint notes (M1, M2, M3).
