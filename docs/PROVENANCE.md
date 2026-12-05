@@ -97,6 +97,7 @@ Dates are the day the PR was merged into `main` (Pacific time, from GitHub), exc
 | Pending (#166) | Serialize JSON repository writes and cart workflows (#166) | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with auditing repository locking, extending shared per-file locks to remaining repositories and cart workflows, and developing concurrent regression tests | Concurrency tests and full pytest suite passed locally; temporary data used; peer review pending |
 | Pending (#184) | Shared ownership and account validation (#184) | PR #229 | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with identifying duplicated validation, extracting shared helpers, consolidating exception types and developing regression tests | 29 new test cases; full pytest suite passed; reviewed by Quinn Handy |
 | Pending (#181) | M3 regression test tracking and defect traceability (#181) | PR #231 | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with auditing M3 defects, identifying existing regression tests and linking corrective issues and pull requests | Regression references verified against repository history; CI passed; peer review pending |
+| Pending (#195, #196) | Final Docker workflow verification and release documentation | PR pending | AI-ASSISTED | ChatGPT (chat) | Timo Clement | Assisted with extending Docker deployment checks to cover fulfillment, delivery, reporting, cancellation, checkout revalidation and historical integrity, and correcting outdated documentation | Local verification and CI pending |
 
 ## How to add an entry
 
