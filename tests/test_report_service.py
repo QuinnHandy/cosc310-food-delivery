@@ -140,3 +140,97 @@ def test_the_revenue_report_does_not_change_the_orders(tmp_path):
     before = (tmp_path / "orders.json").read_bytes()
     service.revenue_by_restaurant()
     assert (tmp_path / "orders.json").read_bytes() == before
+
+
+# ---- ReportService.top_items (#160) ----
+
+from app.schemas.order import OrderLine  # noqa: E402
+
+
+def top_items_service(tmp_path, *orders) -> ReportService:
+    """Saves (status, restaurant_id, restaurant_name, [(item_id, name, quantity), ...]) orders."""
+    repo = OrderRepository(tmp_path / "orders.json")
+    for status, restaurant_id, restaurant_name, lines in orders:
+        draft = _draft(restaurant_id=restaurant_id).model_copy(
+            update={
+                "restaurant_name": restaurant_name,
+                "items": [
+                    OrderLine(menu_item_id=i, name=n, unit_price=10.0, quantity=q, line_total=10.0 * q)
+                    for i, n, q in lines
+                ],
+            }
+        )
+        order = repo.add(draft)
+        if status != S.placed:
+            repo.update_status(order.id, status, changed_by=1)
+    return ReportService(repo)
+
+
+def test_no_orders_gives_an_empty_top_items_list(tmp_path):
+    assert top_items_service(tmp_path).top_items() == []
+
+
+def test_quantities_are_added_up_per_item_across_orders(tmp_path):
+    service = top_items_service(
+        tmp_path,
+        (S.delivered, 1, "Golden Dragon", [(1, "Kung Pao", 2), (2, "Rolls", 1)]),
+        (S.placed, 1, "Golden Dragon", [(1, "Kung Pao", 3)]),
+    )
+    rows = {row.menu_item_id: row.total_quantity for row in service.top_items()}
+    assert rows == {1: 5, 2: 1}
+
+
+def test_cancelled_orders_do_not_count_but_in_progress_ones_do(tmp_path):
+    service = top_items_service(
+        tmp_path,
+        (S.cancelled, 1, "Golden Dragon", [(1, "Kung Pao", 50)]),
+        (S.preparing, 1, "Golden Dragon", [(1, "Kung Pao", 2)]),
+        (S.delivered, 1, "Golden Dragon", [(1, "Kung Pao", 1)]),
+    )
+    [row] = service.top_items()
+    assert row.total_quantity == 3
+
+
+def test_an_item_only_in_cancelled_orders_is_left_out(tmp_path):
+    service = top_items_service(tmp_path, (S.cancelled, 1, "Golden Dragon", [(1, "Kung Pao", 4)]))
+    assert service.top_items() == []
+
+
+def test_sorted_by_quantity_descending_then_item_id_ascending(tmp_path):
+    service = top_items_service(
+        tmp_path,
+        (S.delivered, 1, "A", [(3, "C", 2), (1, "A", 2), (2, "B", 5), (4, "D", 1)]),
+    )
+    assert [row.menu_item_id for row in service.top_items()] == [2, 1, 3, 4]
+
+
+def test_limit_keeps_only_the_first_rows_of_the_ranking(tmp_path):
+    service = top_items_service(
+        tmp_path, (S.delivered, 1, "A", [(1, "A", 1), (2, "B", 3), (3, "C", 2)])
+    )
+    assert [row.menu_item_id for row in service.top_items(limit=2)] == [2, 3]
+
+
+def test_the_default_limit_is_ten(tmp_path):
+    lines = [(i, f"Item {i}", 1) for i in range(1, 13)]
+    service = top_items_service(tmp_path, (S.delivered, 1, "A", lines))
+    assert len(service.top_items()) == 10
+
+
+def test_name_and_restaurant_come_from_the_most_recent_non_cancelled_order(tmp_path):
+    service = top_items_service(
+        tmp_path,
+        (S.delivered, 1, "Old Place", [(1, "Old Name", 1)]),
+        (S.delivered, 1, "New Place", [(1, "New Name", 1)]),
+        (S.cancelled, 1, "Cancelled Place", [(1, "Cancelled Name", 1)]),
+    )
+    [row] = service.top_items()
+    assert (row.name, row.restaurant_name, row.restaurant_id) == ("New Name", "New Place", 1)
+    assert row.total_quantity == 2
+
+
+def test_the_top_items_report_does_not_change_the_orders(tmp_path):
+    service = top_items_service(tmp_path, (S.delivered, 1, "A", [(1, "A", 1)]))
+    before = (tmp_path / "orders.json").read_bytes()
+    service.top_items()
+    assert (tmp_path / "orders.json").read_bytes() == before

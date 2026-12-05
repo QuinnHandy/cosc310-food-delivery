@@ -61,6 +61,7 @@ def test_all_endpoints_are_documented():
         ("GET", "/restaurants/{restaurant_id}/orders"),
         ("GET", "/reports/order-status-counts"),
         ("GET", "/reports/revenue-by-restaurant"),
+        ("GET", "/reports/top-items"),
     }
 
 
@@ -201,6 +202,7 @@ def test_public_routes_need_no_token(method, path):
         ("post", "/orders/{order_id}/cancel", {"401", "403", "404", "409", "500"}),
         ("get", "/reports/order-status-counts", {"401", "403", "500"}),
         ("get", "/reports/revenue-by-restaurant", {"401", "403", "500"}),
+        ("get", "/reports/top-items", {"401", "403", "422", "500"}),
     ],
 )
 def test_m2_endpoints_document_expected_errors(method, path, expected):

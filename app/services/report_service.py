@@ -1,12 +1,15 @@
-"""Admin reports (#161, #159). Read-only: it counts what the repositories hold and never changes it.
+"""Admin reports (#161, #159, #160). Read-only: it counts what the repositories hold and never changes it.
 Does no file access of its own."""
 
 from decimal import Decimal
 
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import Order, OrderStatus
-from app.schemas.report import OrderStatusCounts, RestaurantRevenue
+from app.schemas.report import OrderStatusCounts, RestaurantRevenue, TopItem
 from app.services.pricing import to_money
+
+TOP_ITEMS_DEFAULT_LIMIT = 10
+TOP_ITEMS_MAX_LIMIT = 100
 
 
 class ReportService:
@@ -59,3 +62,38 @@ class ReportService:
             )
         rows.sort(key=lambda row: (-row[0], row[1].restaurant_id))
         return [row for _, row in rows]
+
+    def top_items(self, limit: int = TOP_ITEMS_DEFAULT_LIMIT) -> list[TopItem]:
+        """The most-ordered menu items, by total quantity, from non-cancelled orders (#160).
+
+        Every order that is not `cancelled` counts, including ones still in progress. Quantities
+        are added up per menu item ID. The name and restaurant are the snapshot on the most
+        recent (highest ID) non-cancelled order that has the item, so renamed or deactivated items
+        still appear with the name they were ordered under.
+
+        Sorted by total quantity, highest first; items with the same quantity are ordered by menu
+        item ID, lowest first. At most `limit` items are returned. With no orders the result is an
+        empty list.
+        """
+        totals: dict[int, int] = {}
+        latest: dict[int, tuple[int, str, int, str]] = {}  # item -> (order id, name, rest id, rest name)
+        for order in self._orders.list_all():
+            if order.status == OrderStatus.cancelled:
+                continue
+            for line in order.items:
+                totals[line.menu_item_id] = totals.get(line.menu_item_id, 0) + line.quantity
+                seen = latest.get(line.menu_item_id)
+                if seen is None or order.id > seen[0]:
+                    latest[line.menu_item_id] = (order.id, line.name, order.restaurant_id, order.restaurant_name)
+
+        ranked = sorted(totals, key=lambda item_id: (-totals[item_id], item_id))
+        return [
+            TopItem(
+                menu_item_id=item_id,
+                name=latest[item_id][1],
+                restaurant_id=latest[item_id][2],
+                restaurant_name=latest[item_id][3],
+                total_quantity=totals[item_id],
+            )
+            for item_id in ranked[:limit]
+        ]
