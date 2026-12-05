@@ -103,13 +103,26 @@ class CheckoutService:
         return self.place_order(user).order
 
     def place_order(self, user: User) -> CheckoutResult:
-        """Creates an order from the user's active cart.
+        """Create an order from the user's active cart (#165).
 
-        Raises a CheckoutError subclass (nothing is written) when any rule fails.
-        DataAccessError while saving the order passes through, and the cart is then unchanged
-        and no order exists. DataAccessError while closing the cart (after the order was saved)
-        does not: the order is returned with cart_closed=False (#164).
+        Write order:
+        1. Validate the customer, address, cart, restaurant,
+           menu items and quantities.
+        2. Calculate current prices and construct the order snapshot.
+        3. Persist the new order.
+        4. Mark the cart as checked_out.
+
+        Validation failures occur before any writes.
+
+        If the order save fails, propagate DataAccessError.
+        The cart remains active and no order is created.
+
+        If closing the cart fails after the order was saved,
+        return the successfully placed order with
+        cart_closed=False (#164). The route can then warn
+        the client without reporting a failed checkout.
         """
+        
         customer = self._require_active_customer(user)
         delivery_address = customer.delivery_address.strip()
         if not delivery_address:
