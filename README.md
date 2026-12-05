@@ -21,7 +21,7 @@ Milestone 3 packages the app for the TA and adds order handling after checkout:
 - **Docker release:** `backend` and `frontend` (nginx) images, a compose file, and export and dry-run scripts. See [Run with Docker](#run-with-docker).
 - **Order status:** Restaurant owners accept, prepare and mark orders ready for pickup (`PATCH /orders/{order_id}/status`). Customers, owners and admins can cancel an order while it is `placed` or `accepted` (`POST /orders/{order_id}/cancel`).
 - **Order history:** Each order keeps a `status_history` with the status, time and user ID of every change. Orders also store the customer's name and phone from checkout.
-- **Drivers:** A `driver` role and two demo driver accounts exist. The delivery workflow is **not built yet**, so drivers can only sign in and out. See [Known limitations](#known-limitations).
+- **Drivers:** Drivers can view assigned deliveries, mark orders picked up and complete deliveries through the driver page.
 - **Roles and data:** [`docs/roles-and-data.md`](docs/roles-and-data.md) gives the role matrix, sign-in rules, snapshot rules, and the write order of each workflow.
 
 ## Requirements
@@ -95,7 +95,7 @@ scripts/export-images.sh m3-release      # builds from a clean checkout of the t
 scripts/dry-run-release.sh release       # the TA's steps from the .tar files, then ~30 checks across every role
 ```
 
-`export-images.sh` takes any tag, branch or SHA (e.g. `HEAD` before tagging). It never includes uncommitted changes, and `release/MANIFEST.txt` records the commit and the SHA-256 of each file for the Canvas PDF. `dry-run-release.sh` deletes the local `m3` images first, so only the `.tar` files can provide them. It then runs `docker load` and `docker compose up` in an empty folder on ports 18080/18000. It signs in as the customer, both owners, the admin and the deactivated customer, places an order, changes a menu, checks permissions, restarts to confirm data survives, and cleans up. The driver role is not checked yet because no driver workflow exists. Add `--keep` to leave it running. The script runs 32 checks and prints `DRY RUN PASSED` on success. CI runs both scripts on every push (`docker-dry-run` job).
+`export-images.sh` takes any tag, branch or SHA (e.g. `HEAD` before tagging). It never includes uncommitted changes, and `release/MANIFEST.txt` records the commit and the SHA-256 of each file for the Canvas PDF. `dry-run-release.sh` deletes the local `m3` images first, so only the `.tar` files can provide them. It then runs `docker load` and `docker compose up` in an empty folder on ports 18080/18000. It signs in as the customer, both owners, the admin and the deactivated customer, places an order, changes a menu, checks permissions, restarts to confirm data survives, and cleans up. The script also verifies driver authentication, fulfillment, delivery progress, cancellation, checkout revalidation, historical integrity and admin reporting. Add `--keep` to leave it running. The script prints `DRY RUN PASSED` on success. CI runs both scripts on every push (`docker-dry-run` job).
 
 To build without exporting: `docker compose -f docker-compose.yml -f docker-compose.build.yml build`.
 
@@ -312,7 +312,7 @@ By default, the application stores data in the `data/` directory.
 | `data/sessions.json` | Bearer-token sessions (created at runtime; Git-ignored) |
 | `data/carts.json` | Customer carts (created at runtime; Git-ignored) |
 | `data/orders.json` | Orders, their checkout-time snapshots, and their status history |
-| `data/deliveries.json` | Delivery records. The model and repository exist, but the app does not read or write this file yet |
+| `data/deliveries.json` | Persisted delivery records, including assignment, status and address snapshots |
 
 - Passwords are saved as salted PBKDF2-SHA256 hashes, not plaintext.
 - Saved changes can survive restarting the server. JSON repositories use temporary-file replacement for writes to avoid partially written files. All JSON repository read-modify-write operations are serialized using per-file locks within one server process.
@@ -322,13 +322,10 @@ By default, the application stores data in the `data/` directory.
 
 ## Known limitations
 
-- **No delivery workflow yet.** Drivers can sign in but cannot see, take or deliver orders (#153–#157 are not built). No order can reach `out_for_delivery` or `delivered` through the API.
-- **Reports are not built** (#159–#161).
 - **Checkout is not atomic across files.** The order is saved before the cart is closed, so a failure between the two can leave an active cart and a duplicate order is possible on retry. See [`docs/roles-and-data.md`](docs/roles-and-data.md#order-of-writes-in-multi-step-workflows).
 - **Locking is process-local.** JSON repository read-modify-write operations are serialized using per-file re-entrant locks (#166). These locks are shared between repository instances within one server process, but not between separate processes or containers. Multi-file workflows do not provide database-style atomic transactions.
 - **Sessions never expire.** Tokens are stored unhashed in `data/sessions.json` until logout or deactivation.
 - **An owner cannot edit a restaurant they created.** Creating a restaurant does not link it to the creator, so only an admin can change it afterwards.
-- **No order-status or cancel buttons on the web pages.** Use `/docs` or another API client.
 - **No payment step.** Orders record a total, but nothing is charged.
 - **Demo passwords are public.** All seeded accounts share `Password123!`. Do not use the demo data for real accounts.
 
@@ -384,7 +381,7 @@ GitHub Actions runs three jobs on pushes and pull requests: `pytests` (the Pytho
 
 ## Project Documentation
 
-- [API contract](docs/api-contract.md) — Request/response models and status codes for Milestones 1 to 3, with planned deliveries and reports marked as not built.
+- [API contract](docs/api-contract.md) — Request/response models and status codes for Milestones 1 to 3.
 - [Roles and data rules](docs/roles-and-data.md) — Role matrix, sign-in and tokens, snapshot rules, write order, and persistence limits.
 - [Role matrix](docs/role-matrix.md) — Which role may call each endpoint; checked against the code by `tests/test_role_matrix.py`.
 - [Decision receipt](docs/decision-receipt.md) — Engineering decisions and milestone evidence.
