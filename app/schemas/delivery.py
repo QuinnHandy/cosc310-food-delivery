@@ -8,7 +8,7 @@ Business rules and authorization are handled by the service layer.
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DeliveryStatus(str, Enum):

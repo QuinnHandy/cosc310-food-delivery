@@ -1,15 +1,19 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.user import UserRole
 
 
 class LoginRequest(BaseModel):
     """Request body for signing in."""
+    # Reject unexpected client fields instead of silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
 
     email: str = Field(description="Account email. Upper or lower case both work.")
     password: str = Field(min_length=1, description="Account password. Must not be empty.")
+
+    
 
 
 class LoginResponse(BaseModel):

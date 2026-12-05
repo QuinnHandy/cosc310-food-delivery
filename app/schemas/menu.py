@@ -1,8 +1,11 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class MenuItemCreate(BaseModel):
     """Request body for adding a menu item. The ID and restaurant ID are set by the server."""
+    
+    # Reject unexpected client fields instead of silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, description="Item name. Must not be empty.")
     description: str = Field(default="", description="Short description of the item. Optional.")
@@ -18,6 +21,9 @@ class MenuItemCreate(BaseModel):
 
 class MenuItemUpdate(BaseModel):
     """Partial update for a menu item. Leave a field out to keep its current value."""
+
+    # Reject unexpected client fields instead of silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(
         default=None, min_length=1, description="New item name. Must not be empty if sent."
@@ -45,6 +51,10 @@ class MenuItemUpdate(BaseModel):
 
 class MenuItem(MenuItemCreate):
     """A menu item as stored and returned by the API."""
+
+    # Strict extra-field validation applies to client requests,
+    # not existing stored menu records.
+    model_config = ConfigDict(extra="ignore")
 
     id: int = Field(description="Server-assigned unique ID across all menu items. Never changes.")
     restaurant_id: int = Field(description="ID of the restaurant this item belongs to.")
