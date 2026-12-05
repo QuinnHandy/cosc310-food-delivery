@@ -3,7 +3,6 @@ from decimal import Decimal
 from app.core.errors import (
     BusinessRuleError,
     ConflictError,
-    ForbiddenError,
     NotFoundError,
 )
 from app.repositories.cart_repository import CartRepository
@@ -59,18 +58,21 @@ class CartService:
         self._delivery_fee = delivery_fee
 
     # ---- reading ----
+    def locked(self):
+        """Coordinate cart changes and checkout using the same lock."""
+        return self._carts.locked()
 
     def get_cart(self, customer: User) -> CartResponse:
         """Returns the customer's active cart, creating an empty one the first time."""
         return self.to_response(self._active_cart(customer))
 
-    def get_active_cart(self, customer: User) -> Cart:
-        """The stored active cart (created if missing), for other services such as checkout."""
-        return self._active_cart(customer)
-
     def find_active_cart(self, customer: User) -> Cart | None:
-        """The stored active cart, or None. Unlike get_active_cart this never creates (writes) one,
-        so checkout can refuse an empty cart without touching the cart file."""
+        """Return an existing active cart without creating one.
+
+        Checkout uses this read-only lookup so an empty cart
+        can be rejected without modifying stored data.
+        """
+
         customer = self._customers.require_active_customer(customer)
         return self._carts.get_active_for_customer(customer.id)
 
@@ -82,56 +84,64 @@ class CartService:
         Raises MenuItemNotFoundError, MenuItemUnavailableError, DifferentRestaurantError or
         QuantityLimitError; the cart is unchanged when any of them is raised.
         """
-        cart = self._active_cart(customer)
-        item = self._menus.get_orderable_item(menu_item_id)
-        if cart.restaurant_id is not None and cart.restaurant_id != item.restaurant_id:
-            raise DifferentRestaurantError(
-                "Your cart can only contain items from one restaurant. "
-                "Clear it or remove those items first."
-            )
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            cart = self._active_cart(customer)
+            item = self._menus.get_orderable_item(menu_item_id)
+            if cart.restaurant_id is not None and cart.restaurant_id != item.restaurant_id:
+                raise DifferentRestaurantError(
+                    "Your cart can only contain items from one restaurant. "
+                    "Clear it or remove those items first."
+                )
 
-        lines = [line.model_copy() for line in cart.items]
-        existing = next((line for line in lines if line.menu_item_id == menu_item_id), None)
-        new_quantity = quantity + (existing.quantity if existing else 0)
-        if new_quantity > MAX_QUANTITY:
-            raise QuantityLimitError(
-                f"You can have at most {MAX_QUANTITY} of one item in your cart "
-                f"(you already have {existing.quantity if existing else 0})"
-            )
-        if existing:
-            existing.quantity = new_quantity
-        else:
-            lines.append(CartLine(menu_item_id=menu_item_id, quantity=quantity))
+            lines = [line.model_copy() for line in cart.items]
+            existing = next((line for line in lines if line.menu_item_id == menu_item_id), None)
+            new_quantity = quantity + (existing.quantity if existing else 0)
+            if new_quantity > MAX_QUANTITY:
+                raise QuantityLimitError(
+                    f"You can have at most {MAX_QUANTITY} of one item in your cart "
+                    f"(you already have {existing.quantity if existing else 0})"
+                )
+            if existing:
+                existing.quantity = new_quantity
+            else:
+                lines.append(CartLine(menu_item_id=menu_item_id, quantity=quantity))
 
-        updated = cart.model_copy(update={"items": lines, "restaurant_id": item.restaurant_id})
-        return self.to_response(self._carts.save(updated))
+            updated = cart.model_copy(update={"items": lines, "restaurant_id": item.restaurant_id})
+            return self.to_response(self._carts.save(updated))
 
     def set_quantity(self, customer: User, menu_item_id: int, quantity: int) -> CartResponse:
         """Sets the quantity of an item already in the cart. Raises CartItemNotInCartError."""
-        cart = self._active_cart(customer)
-        self._require_line(cart, menu_item_id)
-        lines = [
-            CartLine(menu_item_id=line.menu_item_id, quantity=quantity)
-            if line.menu_item_id == menu_item_id
-            else line
-            for line in cart.items
-        ]
-        return self.to_response(self._carts.save(cart.model_copy(update={"items": lines})))
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            cart = self._active_cart(customer)
+            self._require_line(cart, menu_item_id)
+            lines = [
+                CartLine(menu_item_id=line.menu_item_id, quantity=quantity)
+                if line.menu_item_id == menu_item_id
+                else line
+                for line in cart.items
+            ]
+            return self.to_response(self._carts.save(cart.model_copy(update={"items": lines})))
 
     def remove_item(self, customer: User, menu_item_id: int) -> CartResponse:
         """Removes one line. An emptied cart forgets its restaurant. Raises CartItemNotInCartError."""
-        cart = self._active_cart(customer)
-        self._require_line(cart, menu_item_id)
-        lines = [line for line in cart.items if line.menu_item_id != menu_item_id]
-        restaurant_id = cart.restaurant_id if lines else None
-        updated = cart.model_copy(update={"items": lines, "restaurant_id": restaurant_id})
-        return self.to_response(self._carts.save(updated))
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            cart = self._active_cart(customer)
+            self._require_line(cart, menu_item_id)
+            lines = [line for line in cart.items if line.menu_item_id != menu_item_id]
+            restaurant_id = cart.restaurant_id if lines else None
+            updated = cart.model_copy(update={"items": lines, "restaurant_id": restaurant_id})
+            return self.to_response(self._carts.save(updated))
 
     def clear(self, customer: User) -> CartResponse:
         """Empties the cart, so items from any restaurant can be added afterwards."""
-        cart = self._active_cart(customer)
-        updated = cart.model_copy(update={"items": [], "restaurant_id": None})
-        return self.to_response(self._carts.save(updated))
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            cart = self._active_cart(customer)
+            updated = cart.model_copy(update={"items": [], "restaurant_id": None})
+            return self.to_response(self._carts.save(updated))
 
     def mark_checked_out(self, cart: Cart) -> Cart:
         """Closes a cart once an order has been made from it (#94).
@@ -177,8 +187,10 @@ class CartService:
     def _active_cart(self, customer: User) -> Cart:
         # Checked here as well as by the route's auth dependency, so the rule holds for any
         # caller of the service, not only HTTP requests.
-        customer = self._customers.require_active_customer(customer)
-        return self._carts.get_active_for_customer(customer.id) or self._carts.add(customer.id)
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            customer = self._customers.require_active_customer(customer)
+            return self._carts.get_active_for_customer(customer.id) or self._carts.add(customer.id)
 
     @staticmethod
     def _require_line(cart: Cart, menu_item_id: int) -> None:

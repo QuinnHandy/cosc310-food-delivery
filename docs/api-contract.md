@@ -47,6 +47,8 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 
 **FastAPI/Pydantic validation errors** (such as malformed input, missing required fields, incorrect path types, or invalid schema values) are separate from domain errors and use FastAPI's normal `422` structure with a `detail` array. They do **not** use the `detail`/`code` domain-error object. Endpoint error tables below list relevant status codes; a protected route can also return 500 on storage failure.
 
+**Unknown request fields (#169):** Request bodies reject unknown fields with HTTP 422 rather than silently ignoring them. Server-managed values such as IDs, roles and cart prices cannot be supplied through unexpected request fields.
+
 ### Access shorthand
 
 | Label | Who can call it |
@@ -56,7 +58,6 @@ For example, a storage failure is returned as `{"detail":"Could not access appli
 | Customer | Signed-in, active customer |
 | Admin | Signed-in, active administrator |
 | Owner/admin | Active restaurant owner or administrator; owner must own the restaurant identified by the path when one is specified |
-| Driver | Signed-in `driver` account. No endpoint in this version accepts a driver token except sign-out; the delivery endpoints are planned (see *Planned, not yet implemented*) |
 | Customer/owner/admin | Active customer (own orders only), active restaurant owner (orders placed at their own restaurant only) or active administrator (any order) |
 | Driver | Signed-in, active driver |
 | Delivery viewers | The order's customer, the owner of the order's restaurant, the assigned driver, or an administrator |
@@ -476,7 +477,7 @@ Read operations do not mutate stored orders. Order lists are returned newest fir
 - **Access:** Customer (own order only), restaurant owner (own restaurant's orders only) or admin. **Request:** Integer `order_id`; no body.
 - **Response 200:** The `Order` with `status: "cancelled"` and one more entry at the end of `status_history`. The snapshot is still returned in full by `GET /orders/{order_id}` and the order lists.
 - **Errors:** 401 missing token; 403 a driver or deactivated account, another customer's order, or another restaurant's order (the ownership check comes before the status check, so a 403 never reveals it); 404 order not found; 409 the order is `preparing`, `ready_for_pickup`, `out_for_delivery`, `delivered` or already `cancelled`, with a message naming both statuses; 500 storage error.
-- **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules. Cancelling does not yet affect a delivery, because the delivery workflow is not built.
+- **Rules:** Only `placed` and `accepted` orders can be cancelled. The same ownership-first check as the status update applies. Cancelling is the same transition as `PATCH` to `cancelled`, so both routes use the same rules. Cancellation does not modify delivery records because orders can only be cancelled before reaching the ready_for_pickup status required for delivery creation.
 
 ### Deliveries
 
@@ -554,16 +555,6 @@ Item descriptions are not stored because no page shows them. If a page needs one
 - **Response 200:** A list of the most-ordered menu items, for example `[{"menu_item_id": 1, "name": "Kung Pao Chicken", "restaurant_id": 1, "restaurant_name": "Golden Dragon", "total_quantity": 12}]`. `name`, `restaurant_id` and `restaurant_name` are the snapshot saved on the item's most recent non-cancelled order, so a renamed or deactivated item still appears under the name it was ordered with.
 - **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 422 `limit` is not a whole number from 1 to 100, 500 storage error.
 - **Rules:** Quantities are added up per menu item from every order that is not `cancelled`, including orders still in progress. The list is sorted by `total_quantity`, highest first, and items with the same quantity are sorted by `menu_item_id`, lowest first. At most `limit` items are returned. With no orders the response is `200` and `[]`. The report only reads; it never changes an order.
-
-## Planned, not yet implemented
-
-These sections are placeholders so the contract stays complete. Nothing below exists in the running API yet, and no route, schema or test should be written from this text alone.
-
-### Deliveries (#153–#157): TODO
-
-- **Status:** The `Delivery` model and `DeliveryRepository` exist (#152). The delivery service, routes and driver workflow are not built.
-- **TODO:** Endpoints for a driver to see and take an assignment, mark pickup and delivery, and the owner/admin assignment step. Each needs access, request/response models, errors (401/403/404/409/422/500) and its write order (see `roles-and-data.md`).
-- **TODO:** Which order statuses each delivery step may set, and what happens to a delivery when its order is cancelled (#148).
 
 ## Where rules are implemented
 

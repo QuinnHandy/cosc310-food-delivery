@@ -3,7 +3,8 @@ import json
 import pytest
 
 from app.repositories.menu_repository import MenuRepository, RestaurantNotFoundError
-from app.repositories.restaurant_repository import DataAccessError, RestaurantRepository
+from app.core.errors import DataAccessError
+from app.repositories.restaurant_repository import RestaurantRepository
 from app.schemas.menu import MenuItem
 
 

@@ -103,41 +103,56 @@ class CheckoutService:
         return self.place_order(user).order
 
     def place_order(self, user: User) -> CheckoutResult:
-        """Creates an order from the user's active cart.
+        """Create an order from the user's active cart (#165).
 
-        Raises a CheckoutError subclass (nothing is written) when any rule fails.
-        DataAccessError while saving the order passes through, and the cart is then unchanged
-        and no order exists. DataAccessError while closing the cart (after the order was saved)
-        does not: the order is returned with cart_closed=False (#164).
+        Write order:
+        1. Validate the customer, address, cart, restaurant,
+           menu items and quantities.
+        2. Calculate current prices and construct the order snapshot.
+        3. Persist the new order.
+        4. Mark the cart as checked_out.
+
+        Validation failures occur before any writes.
+
+        If the order save fails, propagate DataAccessError.
+        The cart remains active and no order is created.
+
+        If closing the cart fails after the order was saved,
+        return the successfully placed order with
+        cart_closed=False (#164). The route can then warn
+        the client without reporting a failed checkout.
         """
-        customer = self._require_active_customer(user)
-        delivery_address = customer.delivery_address.strip()
-        if not delivery_address:
-            raise DeliveryAddressRequiredError(
-                "Add a delivery address to your profile before checking out"
-            )
+        
+        # Serialize the complete operation (#166).
+        with self._carts.locked():
+            customer = self._require_active_customer(user)
+            delivery_address = customer.delivery_address.strip()
+            if not delivery_address:
+                raise DeliveryAddressRequiredError(
+                    "Add a delivery address to your profile before checking out"
+                )
 
-        cart = self._carts.find_active_cart(customer)  # never creates a cart (no writes yet)
-        if cart is None or not cart.items or cart.restaurant_id is None:
-            raise EmptyCartError("Your cart is empty")
+            cart = self._carts.find_active_cart(customer)  # never creates a cart (no writes yet)
+            if cart is None or not cart.items or cart.restaurant_id is None:
+                raise EmptyCartError("Your cart is empty")
 
-        try:
-            restaurant = self._restaurants.get(cart.restaurant_id)
-        except RestaurantNotFoundError as exc:
-            raise CartChangedError(
-                "The restaurant in your cart no longer exists. Clear your cart and start again."
-            ) from exc
+            try:
+                restaurant = self._restaurants.get(cart.restaurant_id)
+            except RestaurantNotFoundError as exc:
+                raise CartChangedError(
+                    "The restaurant in your cart no longer exists. Clear your cart and start again."
+                ) from exc
 
-        items = self._current_items(cart)
-        draft = self._build_draft(customer, delivery_address, restaurant.id, restaurant.name, cart, items)
+            items = self._current_items(cart)
+            draft = self._build_draft(customer, delivery_address, restaurant.id, restaurant.name, cart, items)
 
-        order = self._orders.add(draft)  # if this raises, the cart has not been touched
-        try:
-            self._carts.mark_checked_out(cart)
-        except DataAccessError:
-            # The order is already saved, so it is placed. Do not report a failure.
-            return CheckoutResult(order, cart_closed=False)
-        return CheckoutResult(order, cart_closed=True)
+            order = self._orders.add(draft)  # if this raises, the cart has not been touched
+            try:
+                self._carts.mark_checked_out(cart)
+            except DataAccessError:
+                # The order is already saved, so it is placed. Do not report a failure.
+                return CheckoutResult(order, cart_closed=False)
+            return CheckoutResult(order, cart_closed=True)
 
     # ---- steps ----
 

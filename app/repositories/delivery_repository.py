@@ -123,32 +123,34 @@ class DeliveryRepository:
         self, order_id: int, delivery_address: str
     ) -> Delivery:
         """Create an unassigned delivery with a unique ID."""
-        deliveries = self.list_all()
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            deliveries = self.list_all()
 
-        # Prevent multiple active deliveries for the same order.
-        if any(
-            delivery.order_id == order_id
-            and delivery.status in ACTIVE_STATUSES
-            for delivery in deliveries
-        ):
-            raise ActiveDeliveryExistsError(
-                f"Order {order_id} already has an active delivery"
+            # Prevent multiple active deliveries for the same order.
+            if any(
+                delivery.order_id == order_id
+                and delivery.status in ACTIVE_STATUSES
+                for delivery in deliveries
+            ):
+                raise ActiveDeliveryExistsError(
+                    f"Order {order_id} already has an active delivery"
+                )
+
+            now = datetime.now(timezone.utc)
+
+            delivery = Delivery(
+                id=next_id(deliveries),
+                order_id=order_id,
+                delivery_address=delivery_address,
+                created_at=now,
+                updated_at=now,
             )
 
-        now = datetime.now(timezone.utc)
+            # JsonStore handles serialization and atomic file replacement.
+            self._store.save([*deliveries, delivery])
 
-        delivery = Delivery(
-            id=next_id(deliveries),
-            order_id=order_id,
-            delivery_address=delivery_address,
-            created_at=now,
-            updated_at=now,
-        )
-
-        # JsonStore handles serialization and atomic file replacement.
-        self._store.save([*deliveries, delivery])
-
-        return delivery
+            return delivery
 
     def update(self, delivery: Delivery) -> Delivery:
         """Update a delivery's driver and status.
@@ -156,37 +158,39 @@ class DeliveryRepository:
         Preserve its original ID, order, address and creation time.
         The service layer determines whether a transition is allowed.
         """
-        deliveries = self.list_all()
+        # Serialize the complete operation (#166).
+        with self._store.locked():
+            deliveries = self.list_all()
 
-        for index, existing in enumerate(deliveries):
-            if existing.id != delivery.id:
-                continue
+            for index, existing in enumerate(deliveries):
+                if existing.id != delivery.id:
+                    continue
 
-            # Only the driver, status and update time are mutable.
-            updated = Delivery.model_validate({
-                **existing.model_dump(),
-                "driver_id": delivery.driver_id,
-                "status": delivery.status,
-                "updated_at": datetime.now(timezone.utc),
-            })
+                # Only the driver, status and update time are mutable.
+                updated = Delivery.model_validate({
+                    **existing.model_dump(),
+                    "driver_id": delivery.driver_id,
+                    "status": delivery.status,
+                    "updated_at": datetime.now(timezone.utc),
+                })
 
-            # Updating a record must not create duplicate active deliveries.
-            if updated.status in ACTIVE_STATUSES and any(
-                other.id != updated.id
-                and other.order_id == updated.order_id
-                and other.status in ACTIVE_STATUSES
-                for other in deliveries
-            ):
-                raise ActiveDeliveryExistsError(
-                    f"Order {updated.order_id} already "
-                    "has an active delivery"
-                )
+                # Updating a record must not create duplicate active deliveries.
+                if updated.status in ACTIVE_STATUSES and any(
+                    other.id != updated.id
+                    and other.order_id == updated.order_id
+                    and other.status in ACTIVE_STATUSES
+                    for other in deliveries
+                ):
+                    raise ActiveDeliveryExistsError(
+                        f"Order {updated.order_id} already "
+                        "has an active delivery"
+                    )
 
-            deliveries[index] = updated
-            self._store.save(deliveries)
+                deliveries[index] = updated
+                self._store.save(deliveries)
 
-            return updated
+                return updated
 
-        raise DeliveryNotFoundError(
-            f"Delivery {delivery.id} not found"
-        )
+            raise DeliveryNotFoundError(
+                f"Delivery {delivery.id} not found"
+            )

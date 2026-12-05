@@ -69,9 +69,20 @@ def test_admin_can_update_any_restaurants_item(api):
 
 
 def test_patch_cannot_deactivate_an_item(api):
+    """Reject attempts to change is_active through PATCH (#169)."""
+
     client, h = api
-    response = client.patch("/restaurants/1/menu/items/1", json={"is_active": False}, headers=h["owner1"])
-    assert response.status_code == 200 and response.json()["is_active"] is True
+
+    response = client.patch(
+        "/restaurants/1/menu/items/1",
+        json={"is_active": False},
+        headers=h["owner1"],
+    )
+
+    # Deactivation must use DELETE, not an unexpected PATCH field.
+    assert response.status_code == 422
+
+    # The rejected request must not deactivate the item.
     assert 1 in menu_ids(client)
 
 

@@ -132,38 +132,70 @@ class OrderService:
 
         return order
 
-    def change_status(self, user: User, order_id: int, new_status: OrderStatus) -> Order:
-        """Moves an order to new_status if STATUS_TRANSITIONS allows it for this user (#146).
+    
+    def validate_status_change(
+        self, user: User, order_id: int, new_status: OrderStatus
+    ) -> Order:
+        """Validate an order transition without modifying stored data (#165).
 
-        The read, the checks and the write all happen under the order file's lock (#166), so
-        two requests cannot both start from the same status.
+        Checks that the order exists, the caller has permission,
+        the transition is valid and the caller's role permits it.
 
-        Checks, in this order:
-        1. The order exists (OrderNotFoundError, 404).
-        2. The user may touch this order at all: an owner only for their own restaurant, a
-           customer only for their own order, a driver only an order whose delivery is
-           assigned to them (OrderStatusNotAllowedError, 403). An admin may touch any order. This comes before the table so that a 409 never shows the status
-           of an order the caller does not own.
-        3. The change is in the table (InvalidStatusTransitionError, 409). This includes any
-           change out of delivered or cancelled.
-        4. The user's role may make the change (OrderStatusNotAllowedError, 403).
-        Returns the updated order; only its status and status_history change.
+        Workflows that intend to write must hold the order lock
+        across validation and persistence.
+        """
+        order = self._orders.get_by_id(order_id)
+
+        # Check ownership before exposing the order's current status.
+        self._check_may_touch(user, order)
+
+        # Use the shared transition table for every workflow.
+        allowed_roles = STATUS_TRANSITIONS.get(
+            (order.status, new_status)
+        )
+
+        if allowed_roles is None:
+            raise InvalidStatusTransitionError(
+                order_id, order.status, new_status
+            )
+
+        if user.role.value not in allowed_roles:
+            raise OrderStatusNotAllowedError(
+                f"A {user.role.value} cannot change an order "
+                f"to '{new_status.value}'"
+            )
+
+        return order
+
+    def change_status(
+        self, user: User, order_id: int, new_status: OrderStatus
+    ) -> Order:
+        """Change an order's status, including cancellation (#165).
+
+        Write order:
+        1. Acquire the order repository lock.
+        2. Validate existence, ownership, transition and role.
+        3. Persist the new status and append its history entry.
+
+        Validation failures leave storage untouched. If the order
+        save fails, the error propagates and the previous order
+        remains stored.
+
+        Cancellation uses the same transition rules and does not
+        modify delivery data because only placed or accepted
+        orders may be cancelled.
+
+        Only status and status_history are changed.
         """
         with self._orders.locked():
-            order = self._orders.get_by_id(order_id)
+            self.validate_status_change(
+                user, order_id, new_status
+            )
 
-            self._check_may_touch(user, order)
+            return self._orders.update_status(
+                order_id, new_status, user.id
+            )
 
-            allowed_roles = STATUS_TRANSITIONS.get((order.status, new_status))
-            if allowed_roles is None:
-                raise InvalidStatusTransitionError(order_id, order.status, new_status)
-
-            if user.role.value not in allowed_roles:
-                raise OrderStatusNotAllowedError(
-                    f"A {user.role.value} cannot change an order to '{new_status.value}'"
-                )
-
-            return self._orders.update_status(order_id, new_status, user.id)
 
     def _check_may_touch(self, user: User, order: Order) -> None:
         """Validate ownership before checking an order transition."""

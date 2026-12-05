@@ -2,11 +2,8 @@ import json
 
 import pytest
 
-from app.repositories.restaurant_repository import (
-    DataAccessError,
-    RestaurantNotFoundError,
-    RestaurantRepository,
-)
+from app.core.errors import DataAccessError
+from app.repositories.restaurant_repository import RestaurantNotFoundError, RestaurantRepository
 from app.schemas.restaurant import RestaurantCreate, RestaurantUpdate
 
 
