@@ -387,7 +387,8 @@ All cart endpoints require an active customer. A customer has at most one active
 
 - **Access:** Customer. **Request:** **No body**. Cart contents, delivery address, prices, and fee are taken from the server.
 - **Response 201:** `Order`, with server-assigned ID, UTC creation time, `status: "placed"`, item snapshots, and totals.
-- **Errors:** 401 missing token, 403 wrong role/deactivated, 409 empty cart, missing/disabled/removed menu item, or missing restaurant; 422 no delivery address or invalid stored quantity; 500 storage error.
+- **Errors:** 401 missing token, 403 wrong role/deactivated, 409 empty cart, missing/disabled/removed menu item, or missing restaurant; 422 no delivery address or invalid stored quantity; 500 storage error (the usual `{"detail":"Could not access application data","code":"data_access_error"}` body, never a stack trace or file path).
+- **Storage failures (#164):** If the **order cannot be saved**, the response is `500`, no order exists and the cart is unchanged, so the customer can try again. If the order **is saved but the cart cannot be closed**, the order still counts as placed: the response is the normal `201` with the order, plus the header `X-Cart-Warning: not-closed`. Do not check out again in that case (it would create a second order from the same cart); the cart stays active until it is closed later.
 - **Rules:** Checkout rechecks current customer status, restaurant, each item, and quantity before saving. It prices items from the **current** menu, even if the owner changed a price after the item was added to the cart. A disabled or deactivated item returns 409 and the order is not written. The order is saved before the cart is marked `checked_out`; if saving fails, the active cart remains unchanged. After successful checkout, the next `GET /cart` creates a new empty active cart.
 
 **Example conflict:**

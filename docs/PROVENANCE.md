@@ -74,6 +74,7 @@ Dates are the day the PR was merged into `main` (Pacific time, from GitHub), exc
 | 2026-12-04 | Guard committed data in tests (#180) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the session fixture that hashes `data/*.json` before and after the run, and the tests for it, from the (#180) issue | Pytest runs successfully; reviewed by Quinn Handy |
 | 2026-12-04 | Audit endpoint roles: role matrix (`docs/role-matrix.md`) and `tests/test_role_matrix.py` (#168) | PR for (#168) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Role matrix and the parametrized tests from the (#168) issue; the test reads the matrix and checks it against the code | `tests/test_role_matrix.py`; Pytest checks passed; reviewed by Quinn Handy |
 | 2026-12-04 | Report order counts by status, tests, and API contract (#161) | PR for (#161) | AI-ASSISTED | Claude (chat) | Samuel Mwanduka | Drafted the route and tests from the (#161) issue; All 1175 tests passed successfully; reviewed by Quinn Handy |
+
 ## How to add an entry
 
 1. Add a row in the same PR when practical. Missing historical M2 entries are consolidated under #111.
