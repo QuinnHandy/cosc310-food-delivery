@@ -25,6 +25,7 @@ from app.services.menu_service import MenuService
 from app.services.order_service import OrderService
 from app.services.report_service import ReportService
 from app.services.restaurant_service import RestaurantService
+from app.services.validation import can_manage_restaurant
 
 bearer_scheme = HTTPBearer(auto_error=False, description="Token from POST /auth/login")
 
@@ -194,8 +195,10 @@ def require_restaurant_access(
     This never looks the restaurant up, so a non-admin gets 403 for an ID that does not exist
     (an admin gets the route's own 404), and a non-admin cannot tell which IDs exist.
     """
-    is_admin = user.role == UserRole.admin
-    owns_restaurant = user.role == UserRole.restaurant_owner and user.restaurant_id == restaurant_id
-    if not (is_admin or owns_restaurant):
-        raise ForbiddenError("You do not have permission to change this restaurant")
+        # Use the shared restaurant ownership rule.
+    if not can_manage_restaurant(user, restaurant_id):
+        raise ForbiddenError(
+            "You do not have permission to change this restaurant"
+        )
+
     return user
