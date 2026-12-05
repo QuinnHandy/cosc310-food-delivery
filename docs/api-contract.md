@@ -95,6 +95,7 @@ An active customer must be rechecked against stored account state. Owners may ch
 | GET | `/restaurants/{restaurant_id}/orders` | Owner/admin | 200 | 401, 403, 404, 422 |
 | PATCH | `/orders/{order_id}/status` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
 | POST | `/orders/{order_id}/cancel` | Customer/owner/admin | 200 | 401, 403, 404, 409 |
+| GET | `/reports/order-status-counts` | Admin | 200 | 401, 403 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -463,6 +464,15 @@ An order is a record of what happened at checkout. Order endpoints return the st
 
 Item descriptions are not stored because no page shows them. If a page needs one later, add it to `OrderLine` at checkout, the same way as `name`.
 
+### Reports
+
+#### `GET /reports/order-status-counts`
+
+- **Access:** Admin only. **Request:** No path or query parameters and no body.
+- **Response 200:** `{"counts": {"placed": 2, "accepted": 1, "preparing": 0, "ready_for_pickup": 0, "out_for_delivery": 1, "delivered": 5, "cancelled": 1}, "total": 10}`. `counts` always lists every status, in the order an order moves through them, with `0` for a status no order has. `total` is the number of orders in `orders.json` and equals the sum of `counts`.
+- **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 500 storage error.
+- **Rules:** With no orders (an empty or missing `orders.json`), every count is `0` and `total` is `0`. Delivered and cancelled orders are counted like any other. The report only reads; it never changes an order.
+
 ## Where rules are implemented
 
 | Concern | Implementation |
@@ -476,6 +486,7 @@ Item descriptions are not stored because no page shows them. If a page needs one
 | Money calculation | `app/services/pricing.py`, using `Decimal` |
 | Order listing/ownership | `app/services/order_service.py` |
 | Order status transitions (which change, by whom) | `STATUS_TRANSITIONS` in `app/services/order_service.py`; applied by `OrderService.change_status` |
+| Reports (order counts by status) | `ReportService` in `app/services/report_service.py` |
 | Domain exception-to-HTTP mapping | `app/core/errors.py` and `app/main.py` |
 | JSON persistence and per-file write locks | `app/repositories/` (`JsonStore.locked()`); single process only |
 
