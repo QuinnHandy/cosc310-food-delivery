@@ -97,6 +97,7 @@ An active customer must be rechecked against stored account state. Owners may ch
 | PATCH | `/orders/{order_id}/status` | Owner/admin | 200 | 401, 403, 404, 409, 422 |
 | POST | `/orders/{order_id}/cancel` | Customer/owner/admin | 200 | 401, 403, 404, 409 |
 | GET | `/reports/order-status-counts` | Admin | 200 | 401, 403 |
+| GET | `/reports/revenue-by-restaurant` | Admin | 200 | 401, 403 |
 
 **Not implemented:** `GET /restaurants/{restaurant_id}/menu/items` and `POST /restaurants/{restaurant_id}/menu/items` are obsolete paths from the M1 draft. The actual menu read and create paths are `/restaurants/{restaurant_id}/menu`, with GET and POST respectively.
 
@@ -475,6 +476,13 @@ Item descriptions are not stored because no page shows them. If a page needs one
 - **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 500 storage error.
 - **Rules:** With no orders (an empty or missing `orders.json`), every count is `0` and `total` is `0`. Delivered and cancelled orders are counted like any other. The report only reads; it never changes an order.
 
+#### `GET /reports/revenue-by-restaurant`
+
+- **Access:** Admin only. **Request:** No path or query parameters and no body.
+- **Response 200:** A list with one row per restaurant that has a delivered order, for example `[{"restaurant_id": 2, "restaurant_name": "Pho Saigon", "order_count": 3, "revenue": 112.5}, {"restaurant_id": 1, "restaurant_name": "Golden Dragon", "order_count": 4, "revenue": 96.0}]`. `restaurant_name` is the name saved on the restaurant's most recent delivered order. `revenue` is in dollars, rounded to cents.
+- **Errors:** 401 missing or invalid token, 403 any role other than admin or a deactivated account, 500 storage error.
+- **Rules:** Only `delivered` orders count; cancelled and in-progress orders do not. `revenue` is the sum of each order's `subtotal` (the food), not the `total`, so the delivery fee is left out. The list is sorted by revenue, highest first, and restaurants with the same revenue are sorted by `restaurant_id`, lowest first. With no delivered orders the response is `200` and `[]`. The report only reads; it never changes an order.
+
 ## Planned, not yet implemented
 
 These sections are placeholders so the contract stays complete. Nothing below exists in the running API yet, and no route, schema or test should be written from this text alone.
@@ -485,11 +493,11 @@ These sections are placeholders so the contract stays complete. Nothing below ex
 - **TODO:** Endpoints for a driver to see and take an assignment, mark pickup and delivery, and the owner/admin assignment step. Each needs access, request/response models, errors (401/403/404/409/422/500) and its write order (see `roles-and-data.md`).
 - **TODO:** Which order statuses each delivery step may set, and what happens to a delivery when its order is cancelled (#148).
 
-### Reports: revenue (#159) and most-ordered items (#160): TODO
+### Reports: most-ordered items (#160): TODO
 
-- **Status:** Not built. The order-status counts report (#161) exists and is documented under "Reports" above.
-- **TODO:** Endpoints, access (admin or owner), request parameters and response shape.
-- **TODO:** Tie-breaking rule for equal results, and the revenue rule (which orders and statuses count, and whether the delivery fee is included). These must be stated before the reports are written, per #187.
+- **Status:** Not built. The order-status counts report (#161) and the revenue-by-restaurant report (#159) exist and are documented under "Reports" above.
+- **TODO:** Endpoint, access, request parameters and response shape.
+- **TODO:** Which orders count, and the tie-breaking rule for equal results. These must be stated before the report is written, per #187.
 
 ## Where rules are implemented
 
@@ -504,7 +512,7 @@ These sections are placeholders so the contract stays complete. Nothing below ex
 | Money calculation | `app/services/pricing.py`, using `Decimal` |
 | Order listing/ownership | `app/services/order_service.py` |
 | Order status transitions (which change, by whom) | `STATUS_TRANSITIONS` in `app/services/order_service.py`; applied by `OrderService.change_status` |
-| Reports (order counts by status) | `ReportService` in `app/services/report_service.py` |
+| Reports (order counts by status, revenue by restaurant) | `ReportService` in `app/services/report_service.py` |
 | Domain exception-to-HTTP mapping | `app/core/errors.py` and `app/main.py` |
 | JSON persistence and per-file write locks | `app/repositories/` (`JsonStore.locked()`); single process only |
 

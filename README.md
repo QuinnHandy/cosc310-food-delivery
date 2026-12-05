@@ -249,6 +249,7 @@ An account without orders receives `200` and an empty list (`[]`) when listing i
 | Method | Path | Access | Success | Purpose |
 |---|---|---|---|---|
 | GET | `/reports/order-status-counts` | Admin | 200 | Count the orders in each status; every status is listed, with `0` when no order has it |
+| GET | `/reports/revenue-by-restaurant` | Admin | 200 | Delivered order count and revenue (sum of subtotals) per restaurant, highest revenue first; `[]` when no order is delivered |
 
 ## Business Rules and Where They Are Enforced
 
